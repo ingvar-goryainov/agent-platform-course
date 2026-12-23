@@ -1,0 +1,91 @@
+$ ANTHROPIC_API_KEY=<not shown> ./install.sh
+start 2026-12-23 22:23:49
+Creating cluster "simple" ...
+ • Ensuring node image (kindest/node:v1.37.0) 🖼️  ...
+ ✓ Ensuring node image (kindest/node:v1.37.0) 🖼️
+ • Preparing nodes 📦   ...
+ ✓ Preparing nodes 📦 
+ • Writing configuration 📜  ...
+ ✓ Writing configuration 📜
+ • Starting control-plane 🕹️  ...
+ ✓ Starting control-plane 🕹️
+ • Installing CNI 🔌  ...
+ ✓ Installing CNI 🔌
+ • Installing StorageClass 💾  ...
+ ✓ Installing StorageClass 💾
+ • Waiting ≤ 3m0s for control-plane = Ready ⏳  ...
+ ✓ Waiting ≤ 3m0s for control-plane = Ready ⏳
+ • Ready after 16s 💚
+Set kubectl context to "kind-simple"
+You can now use your cluster with:
+
+kubectl cluster-info --context kind-simple
+
+Have a nice day! 👋
+net.ipv4.conf.all.proxy_arp = 1
+Switched to context "kind-simple".
+kagent installed successfully
+
+Next steps:
+  Open the UI:       kagent dashboard
+  Create an agent:   in the UI, or with kagent apply -f agent.yaml
+  The kagent-default, codex-default and claude-default Harnesses are ready
+  to use in the kagent namespace.
+install.sh exit code: 0
+end 2026-12-23 22:34:12
+
+$ ./verify.sh
+--- pods ate-system ---
+NAME                                       READY   STATUS      RESTARTS   AGE
+ate-api-server-776cd6fb4c-pwhcc            2/2     Running     0          7m26s
+ate-api-server-776cd6fb4c-w75rz            2/2     Running     0          7m26s
+ate-controller-84d4d99bbb-zxp2p            1/1     Running     0          7m27s
+ate-idp-server-85cfb75cfb-56k6t            1/1     Running     0          7m27s
+ate-idp-server-85cfb75cfb-kxn5f            1/1     Running     0          7m27s
+atelet-fbt6g                               2/2     Running     0          8m30s
+atenet-egress-787d98dc77-mrbd7             1/1     Running     0          7m26s
+atenet-router-556c5ff957-lfcbr             1/1     Running     0          7m27s
+k8s-credential-provider-6946fd687c-qkv4m   1/1     Running     0          7m27s
+rustfs-545745bdf6-lldxb                    1/1     Running     0          7m27s
+rustfs-bucket-init-nblxm                   0/1     Completed   0          7m26s
+--- pods kagent ---
+NAME                                 READY   STATUS    RESTARTS   AGE
+kagent-controller-f6664487-4fphq     1/1     Running   0          3m17s
+kagent-default-679c58c6cb-7jfng      1/1     Running   0          3m15s
+kagent-postgresql-566dbb9bc5-xvdkz   2/2     Running   0          9m15s
+kagent-tools-5b7c6fbcc5-47rkm        1/1     Running   0          3m17s
+kagent-ui-7cc4956459-ddb9x           1/1     Running   0          3m17s
+--- WorkerPool ---
+NAME             DESIRED   REPLICAS   READY   SANDBOXCONFIG    RESOLVED   AGE
+kagent-default   1         1          1       gvisor-default   True       3m17s
+--- Harnesses ---
+NAME             AGE
+claude-default   3m18s
+codex-default    3m18s
+kagent-default   3m18s
+--- ModelConfig ---
+NAME                   PROVIDER    MODEL
+default-model-config   Anthropic   claude-haiku-4-5
+--- ArgoCD, CloudNativePG, Keycloak, agentgateway, Langfuse (expect none) ---
+  Error from server (NotFound): namespaces "argocd" not found
+  Error from server (NotFound): namespaces "cnpg-system" not found
+  Error from server (NotFound): namespaces "keycloak" not found
+  Error from server (NotFound): namespaces "agentgateway-system" not found
+  Error from server (NotFound): namespaces "langfuse" not found
+
+$ kubectl --context kind-simple apply -f ../L1.4-hello-agent/hello.yaml
+agent.api.kagent.dev/hello created
+$ CLUSTER=simple ../L1.4-hello-agent/chat.sh
+agent.api.kagent.dev/hello condition met
+SESSION_ID=01a2a4d4-4de1-760f-b18c-6b1a80a1a9e9
+Hi there! I'm the Day 1 hello agent, here to help you with tasks like reading, writing, and searching files, as well as executing commands. What would you like me to help you with?
+Got it! I'll remember the word **'pelican'** for you. How can I assist you today?
+Keep SESSION_ID=01a2a4d4-4de1-760f-b18c-6b1a80a1a9e9 for L1.5
+
+$ CLUSTER=simple ../L1.5-suspend-resume/observe.sh 01a2a4d4-4de1-760f-b18c-6b1a80a1a9e9   (with one turn during it)
+answer: The word you asked me to remember is **'pelican'**.
+22:35:12  ACTOR_STATE_SUSPENDED worker: <none>
+22:35:15  ACTOR_STATE_SUSPENDED worker: <none>
+22:35:18  ACTOR_STATE_RESUMING worker: kagent/kagent-default-679c58c6cb-7jfng
+22:35:22  ACTOR_STATE_SUSPENDED worker: <none>
+22:35:25  ACTOR_STATE_SUSPENDED worker: <none>

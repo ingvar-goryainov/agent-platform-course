@@ -1,0 +1,33 @@
+Wed Dec 23 22:25:41 CET 2026
+diff --git a/course/platform/components/namespaces/namespaces.yaml b/course/platform/components/namespaces/namespaces.yaml
+index 9f19ffb..6d76344 100644
+--- a/course/platform/components/namespaces/namespaces.yaml
++++ b/course/platform/components/namespaces/namespaces.yaml
+@@ -6,6 +6,7 @@ metadata:
+   name: kagent
+   labels:
+     ate.dev/api-access: "true"
++    course/lab: day1
+ ---
+ apiVersion: v1
+ kind: Namespace
+--- 1. label added
+$ ./bootstrap/push-to-gitea.sh
+pushed the working tree to http://gitea.gitea.svc.cluster.local:3000/platform/platform.git (main)
+application.argoproj.io/namespaces annotated
+22:25:51
+$ kubectl --context kind-platform get namespace kagent --show-labels
+NAME     STATUS   AGE   LABELS
+kagent   Active   11m   ate.dev/api-access=true,course/lab=day1,kubernetes.io/metadata.name=kagent
+OK: course/lab='day1'
+
+--- 2. label removed
+$ ./bootstrap/push-to-gitea.sh
+pushed the working tree to http://gitea.gitea.svc.cluster.local:3000/platform/platform.git (main)
+application.argoproj.io/namespaces annotated
+22:27:23
+$ kubectl --context kind-platform get namespace kagent --show-labels
+NAME     STATUS   AGE   LABELS
+kagent   Active   13m   ate.dev/api-access=true,kubernetes.io/metadata.name=kagent
+OK: course/lab=''
+$ git status --short course/

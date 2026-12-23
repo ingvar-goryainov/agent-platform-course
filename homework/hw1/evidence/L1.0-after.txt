@@ -1,0 +1,18 @@
+--- needed by the Production install ---
+docker      ok   Docker version 29.3.0, build 5927d80c76
+kind        ok   kind v0.33.0 go1.27.5 darwin/arm64
+kubectl     ok   Client Version: v1.37.4
+git         ok   git version 2.47.0
+jq          ok   jq-1.7.1
+curl        ok   curl 8.7.1 (x86_64-apple-darwin25.0) libcurl/8.7.1 (SecureTransport) LibreSSL/3.3.6 zlib/1.2.12 nghttp2/1.68.1
+--- needed for the labs ---
+go          ok   go version go1.27.5 darwin/arm64
+kubectl-ate ok   ~/.local/bin/kubectl-ate
+kagent      ok   {"build_date":"2026-12-11","git_commit":"f718be2","kagent_version":"1.0.2"}
+kagent      WRONG VERSION: the Platform needs the 1.0.1 CLI (an older one cannot talk to it): course/platform/bootstrap/install-kagent-cli.sh
+--- optional ---
+task        ok   3.54.0
+helm        ok   v3.18.0+gcc58e3f
+target: kind v0.33.0 | kubectl v1.37.x | go >= 1.27.5 | kubectl-ate v1.0.1 | kagent v1.0.1 | task v3.54.0
+port     8080 on 127.0.0.1 is free
+exit code: 1

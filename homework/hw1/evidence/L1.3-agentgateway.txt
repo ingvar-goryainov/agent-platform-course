@@ -1,0 +1,63 @@
+Wed Dec 23 22:24:08 CET 2026
+$ kubectl get gateway,agentgatewaymodel,agentgatewaybackend,agentgatewaypolicy -n agentgateway-system
+NAME                                                   CLASS          ADDRESS   PROGRAMMED   AGE
+gateway.gateway.networking.k8s.io/agentgateway-proxy   agentgateway             True         2m51s
+gateway.gateway.networking.k8s.io/platform-ingress     agentgateway             True         3m5s
+
+NAME                                         MODEL MATCH   AGE
+agentgatewaymodel.agentgateway.dev/default   *             2m51s
+
+NAME                                                          ACCEPTED   AGE
+agentgatewaybackend.agentgateway.dev/kagent-a2a               True       2m50s
+agentgatewaybackend.agentgateway.dev/mcp-argocd               True       2m49s
+agentgatewaybackend.agentgateway.dev/mcp-gitea                True       2m48s
+agentgatewaybackend.agentgateway.dev/mcp-kagent-api           True       2m48s
+agentgatewaybackend.agentgateway.dev/mcp-kagent-tools         True       2m48s
+agentgatewaybackend.agentgateway.dev/mcp-phoenix              True       2m47s
+agentgatewaybackend.agentgateway.dev/mcp-workflow-validator   True       2m47s
+
+NAME                                                            ACCEPTED   ATTACHED   AGE
+agentgatewaypolicy.agentgateway.dev/kagent-agents-client-auth   True       True       2m49s
+agentgatewaypolicy.agentgateway.dev/tracing                     True       True       2m47s
+agentgatewaypolicy.agentgateway.dev/virtual-keys                True       True       2m47s
+
+$ kubectl get modelconfig default-model-config -n kagent -o yaml (spec)
+spec:
+  apiKeySecret: agentgateway-virtual-keys
+  apiKeySecretKey: default
+  model: claude-haiku-5-5
+  openAI:
+    apiFormat: chatCompletions
+    baseUrl: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1
+  provider: OpenAI
+  stream: true
+status:
+
+$ kubectl get remotemcpservers -n kagent
+NAME                 PROTOCOL          URL                                                                                           ACCEPTED
+argocd               STREAMABLE_HTTP   http://agentgateway-proxy.agentgateway-system.svc.cluster.local:8080/mcp/argocd               True
+gitea                STREAMABLE_HTTP   http://agentgateway-proxy.agentgateway-system.svc.cluster.local:8080/mcp/gitea                True
+kagent-api           STREAMABLE_HTTP   http://kagent-controller.kagent.svc.cluster.local:8083/mcp                                    True
+kagent-api-tools     STREAMABLE_HTTP   http://agentgateway-proxy.agentgateway-system.svc.cluster.local:8080/mcp/kagent-api           True
+kagent-tool-server   STREAMABLE_HTTP   http://kagent-tools.kagent.svc.cluster.local:8084/mcp                                         True
+kagent-tools         STREAMABLE_HTTP   http://agentgateway-proxy.agentgateway-system.svc.cluster.local:8080/mcp/kagent-tools         True
+phoenix              STREAMABLE_HTTP   http://agentgateway-proxy.agentgateway-system.svc.cluster.local:8080/mcp/phoenix              True
+workflow-validator   STREAMABLE_HTTP   http://agentgateway-proxy.agentgateway-system.svc.cluster.local:8080/mcp/workflow-validator   True
+
+$ ./test.sh
+1. models, no key:        HTTP 401   (expect 401)
+2. MCP, no key:           HTTP 401   (expect 401)
+3. models, virtual key:   18 model names
+4. chat, virtual key, model claude-haiku-5-5:
+Hello there, friend! How are you?
+
+Wait, that's six words. Here's one with exactly five:
+
+Hello there, friend. Good to see you.
+
+Hmm, that's seven. Let's try again:
+
+Hello, my friend, welcome!
+
+That's exactly five words: Hello, my friend, welcome.
+exit code: 0

@@ -1,0 +1,96 @@
+# Run 1: cluster, ArgoCD and Gitea, no provider key yet
+start 2026-12-23 22:11:46
+
+==> 1/4 kind cluster 'platform' on kindest/node:v1.37.0
+Creating cluster "platform" ...
+ • Ensuring node image (kindest/node:v1.37.0) 🖼️  ...
+ ✓ Ensuring node image (kindest/node:v1.37.0) 🖼️
+ • Preparing nodes 📦   ...
+ ✓ Preparing nodes 📦 
+ • Writing configuration 📜  ...
+ ✓ Writing configuration 📜
+ • Starting control-plane 🕹️  ...
+ ✓ Starting control-plane 🕹️
+ • Installing CNI 🔌  ...
+ ✓ Installing CNI 🔌
+ • Installing StorageClass 💾  ...
+ ✓ Installing StorageClass 💾
+ • Waiting ≤ 3m0s for control-plane = Ready ⏳  ...
+ ✓ Waiting ≤ 3m0s for control-plane = Ready ⏳
+ • Ready after 18s 💚
+Set kubectl context to "kind-platform"
+You can now use your cluster with:
+
+kubectl cluster-info --context kind-platform
+
+Not sure what to do next? 😅  Check out https://kind.sigs.k8s.io/docs/user/quick-start/
+
+==> 2/4 ArgoCD v3.6.7
+
+==>     no PLATFORM_REPO_URL: Gitea in the cluster serves this working tree
+pushed the working tree to http://gitea.gitea.svc.cluster.local:3000/platform/platform.git (main)
+
+==> 3/4 model provider and key
+no provider key found (shell or ./course/platform/.env): the Platform installs, but no agent can reach a model
+until you run this again with one of: OLLAMA_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY
+observability provider: phoenix
+
+==> 4/4 root Application -> http://gitea.gitea.svc.cluster.local:3000/platform/platform.git (main)
+application.argoproj.io/platform created
+
+ArgoCD now installs the Platform. Watch it:
+  kubectl --context kind-platform get applications -n argocd -w
+
+When every Application is Synced and Healthy, open (user "learner", the same login everywhere):
+  http://argocd.localhost:8080         ArgoCD        "Log in via Keycloak"
+  http://kagent.localhost:8080         kagent UI
+  http://agentgateway.localhost:8080   agentgateway UI
+  http://keycloak.localhost:8080       Keycloak      (admin console: Secret keycloak/keycloak-initial-admin)
+The learner's password:
+  kubectl --context kind-platform get secret platform-realm-secrets -n keycloak -o jsonpath='{.data.LEARNER_PASSWORD}' | base64 -d
+ArgoCD's own admin still works:
+  kubectl --context kind-platform get secret argocd-initial-admin-secret -n argocd -o jsonpath='{.data.password}' | base64 -d
+Traces: http://phoenix.localhost:8080   Phoenix (no sign-in)
+Gitea (the Platform repo ArgoCD reads): http://gitea.localhost:8080, user "platform"
+  kubectl --context kind-platform get secret gitea-admin -n gitea -o jsonpath='{.data.password}' | base64 -d
+After you change a file:  CLUSTER=platform ./bootstrap/push-to-gitea.sh
+exit code: 0
+end 2026-12-23 22:13:55
+
+# Run 2: the same script again, now with the key in course/platform/.env
+start 2026-12-23 22:19:58
+
+==> 1/4 kind cluster 'platform' on kindest/node:v1.37.0
+
+==> 2/4 ArgoCD v3.6.7
+
+==>     no PLATFORM_REPO_URL: Gitea in the cluster serves this working tree
+pushed the working tree to http://gitea.gitea.svc.cluster.local:3000/platform/platform.git (main)
+Warning: resource namespaces/agentgateway-system is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply. kubectl apply should only be used on resources created declaratively by either kubectl create --save-config or kubectl apply. The missing annotation will be patched automatically.
+
+==> 3/4 model provider and key
+provider anthropic: Secret agentgateway-system/llm-secret written from ANTHROPIC_API_KEY
+observability provider: phoenix
+Claude Harness: on, Secret agentgateway-system/claude-secret written from ANTHROPIC_API_KEY
+
+==> 4/4 root Application -> http://gitea.gitea.svc.cluster.local:3000/platform/platform.git (main)
+application.argoproj.io/platform configured
+
+ArgoCD now installs the Platform. Watch it:
+  kubectl --context kind-platform get applications -n argocd -w
+
+When every Application is Synced and Healthy, open (user "learner", the same login everywhere):
+  http://argocd.localhost:8080         ArgoCD        "Log in via Keycloak"
+  http://kagent.localhost:8080         kagent UI
+  http://agentgateway.localhost:8080   agentgateway UI
+  http://keycloak.localhost:8080       Keycloak      (admin console: Secret keycloak/keycloak-initial-admin)
+The learner's password:
+  kubectl --context kind-platform get secret platform-realm-secrets -n keycloak -o jsonpath='{.data.LEARNER_PASSWORD}' | base64 -d
+ArgoCD's own admin still works:
+  kubectl --context kind-platform get secret argocd-initial-admin-secret -n argocd -o jsonpath='{.data.password}' | base64 -d
+Traces: http://phoenix.localhost:8080   Phoenix (no sign-in)
+Gitea (the Platform repo ArgoCD reads): http://gitea.localhost:8080, user "platform"
+  kubectl --context kind-platform get secret gitea-admin -n gitea -o jsonpath='{.data.password}' | base64 -d
+After you change a file:  CLUSTER=platform ./bootstrap/push-to-gitea.sh
+exit code: 0
+end 2026-12-23 22:21:07

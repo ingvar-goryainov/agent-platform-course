@@ -1,0 +1,40 @@
+Wed Dec 23 22:39:19 CET 2026
+$ ./observe.sh 01a2a4cb-5b7f-795a-83de-a27ec16a647e   (second terminal; its output is below)
+
+$ task chat SESSION=01a2a4cb-5b7f-795a-83de-a27ec16a647e TASK="What word did I ask you to remember?"
+sent 22:39:25
+You asked me to remember the word "pelican."
+done, 5.4 s including the CLI port-forward
+
+$ task chat SESSION=01a2a4cb-5b7f-795a-83de-a27ec16a647e TASK="Repeat it once more."
+sent 22:40:30
+The word is "pelican."
+done, 3.2 s including the CLI port-forward
+
+observer output:
+22:39:19  ACTOR_STATE_SUSPENDED worker: <none>
+22:39:23  ACTOR_STATE_SUSPENDED worker: <none>
+22:39:26  ACTOR_STATE_SUSPENDED worker: <none>
+22:39:29  ACTOR_STATE_RUNNING worker: kagent/kagent-default-7965d96fb5-thzdn
+22:39:32  ACTOR_STATE_SUSPENDED worker: <none>
+22:39:35  ACTOR_STATE_SUSPENDED worker: <none>
+22:39:39  ACTOR_STATE_SUSPENDED worker: <none>
+22:39:42  ACTOR_STATE_SUSPENDED worker: <none>
+22:39:45  ACTOR_STATE_SUSPENDED worker: <none>
+22:39:48  ACTOR_STATE_SUSPENDED worker: <none>
+22:39:51  ACTOR_STATE_SUSPENDED worker: <none>
+22:39:55  ACTOR_STATE_SUSPENDED worker: <none>
+22:39:58  ACTOR_STATE_SUSPENDED worker: <none>
+22:40:01  ACTOR_STATE_SUSPENDED worker: <none>
+22:40:04  ACTOR_STATE_SUSPENDED worker: <none>
+22:40:07  ACTOR_STATE_SUSPENDED worker: <none>
+22:40:11  ACTOR_STATE_SUSPENDED worker: <none>
+22:40:14  ACTOR_STATE_SUSPENDED worker: <none>
+22:40:17  ACTOR_STATE_SUSPENDED worker: <none>
+22:40:20  ACTOR_STATE_SUSPENDED worker: <none>
+22:40:23  ACTOR_STATE_SUSPENDED worker: <none>
+22:40:26  ACTOR_STATE_SUSPENDED worker: <none>
+22:40:30  ACTOR_STATE_SUSPENDED worker: <none>
+22:40:33  ACTOR_STATE_RUNNING worker: kagent/kagent-default-7965d96fb5-thzdn
+22:40:36  ACTOR_STATE_SUSPENDED worker: <none>
+22:40:39  ACTOR_STATE_SUSPENDED worker: <none>

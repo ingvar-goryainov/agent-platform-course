@@ -1,0 +1,26 @@
+Phoenix project kagent, traces of the Session 01a2a4cb-5b7f-795a-83de-a27ec16a647e (one trace per chat turn)
+Source: http://phoenix.localhost:8080/v1/projects/kagent/spans, fetched 2026-12-23 22:31:56 CET
+
+trace 4b0b85a7b01b972bef8eeea7605ce588
+  21:25:21.211  lf.a2a.v1.A2AService/SendStreamingMessage  [UNKNOWN]  span=cbf7a5c4ac504ad6 parent=-
+  21:25:21.796  lf.a2a.v1.A2AService/SendStreamingMessage  [UNKNOWN]  span=7c8d6c789583ecb3 parent=cbf7a5c4ac504ad6
+  21:25:24.764  lf.a2a.v1.A2AService/SendStreamingMessage  [UNKNOWN]  span=5273258b1fdfa46d parent=1a7060ef2dd26e93
+  21:25:24.765  a2a.request  [UNKNOWN]  span=5eaad79a4d117ecd parent=5273258b1fdfa46d
+  21:25:24.972  invoke_agent hello  [AGENT]  span=ee00a0279c983b4b parent=5eaad79a4d117ecd
+  21:25:24.972  generate_content claude-haiku-5-5  [LLM]  span=95abecd4b2ba3f4e parent=ee00a0279c983b4b
+  21:25:24.974  HTTP POST  [UNKNOWN]  span=7b9c262e7933d2a6 parent=95abecd4b2ba3f4e
+  21:25:25.212  POST /v1/chat/completions  [LLM]  span=501fcea93c4e0d1e parent=7e2807d0eb59e583
+                gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status=200
+  21:25:25.338  POST api.anthropic.com:443  [UNKNOWN]  span=91074f39bb8bba64 parent=501fcea93c4e0d1e
+
+trace 4757ae0b57549c8e0efa920082119970
+  21:25:27.413  lf.a2a.v1.A2AService/SendStreamingMessage  [UNKNOWN]  span=3ba9532383b62596 parent=-
+  21:25:27.461  lf.a2a.v1.A2AService/SendStreamingMessage  [UNKNOWN]  span=b5bf9bcbadec6561 parent=3ba9532383b62596
+  21:25:27.945  lf.a2a.v1.A2AService/SendStreamingMessage  [UNKNOWN]  span=cb377acbbaeeeb6f parent=2fa196b4182f41e8
+  21:25:27.946  a2a.request  [UNKNOWN]  span=f97675504a185371 parent=cb377acbbaeeeb6f
+  21:25:28.033  invoke_agent hello  [AGENT]  span=969048329180c852 parent=f97675504a185371
+  21:25:28.033  generate_content claude-haiku-5-5  [LLM]  span=d505820d7bb65095 parent=969048329180c852
+  21:25:28.036  HTTP POST  [UNKNOWN]  span=4edbc787e4978e1a parent=d505820d7bb65095
+  21:25:28.050  POST /v1/chat/completions  [LLM]  span=781d7f5d55e65923 parent=5698dcbf59510189
+                gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status=200
+  21:25:28.058  POST api.anthropic.com:443  [UNKNOWN]  span=37b16ea924fd42d9 parent=781d7f5d55e65923

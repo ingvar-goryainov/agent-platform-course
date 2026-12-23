@@ -1,0 +1,92 @@
+Wed Dec 23 22:24:37 CET 2026
+
+$ kubectl --context kind-platform get secrets -n podcertificate-controller-system
+NAME                   TYPE                DATA   AGE
+pod-identity-ca-pool   kubernetes.io/tls   3      8m33s
+postgres-ca-pool       kubernetes.io/tls   3      8m33s
+service-dns-ca-pool    kubernetes.io/tls   3      8m33s
+
+$ kubectl --context kind-platform get secrets -n ate-system | grep -E 'pool|ca-certs'
+actor-id-ca-certs              Opaque                     1      8m33s
+actor-id-ca-pool               kubernetes.io/tls          3      8m34s
+actor-id-jwt-pool              Opaque                     1      8m35s
+egress-mitm-ca-pool            kubernetes.io/tls          3      8m34s
+
+$ kubectl --context kind-platform get clusters.postgresql.cnpg.io -A
+NAMESPACE             NAME              AGE     INSTANCES   READY   STATUS                     PRIMARY
+agentgateway-system   agentgateway-pg   9m27s   1           1       Cluster in healthy state   agentgateway-pg-1
+ate-system            substrate-pg      9m27s   1           1       Cluster in healthy state   substrate-pg-1
+kagent                kagent-pg         9m27s   1           1       Cluster in healthy state   kagent-pg-1
+keycloak              keycloak-pg       9m27s   1           1       Cluster in healthy state   keycloak-pg-1
+
+$ kubectl --context kind-platform get keycloak,keycloakrealmimport -n keycloak
+NAME                                 AGE
+keycloak.k8s.keycloak.org/keycloak   7m29s
+
+NAME                                            AGE
+keycloakrealmimport.k8s.keycloak.org/platform   7m28s
+
+$ kubectl --context kind-platform get workerpools,harnesses,modelconfigs -n kagent
+NAME                                DESIRED   REPLICAS   READY   SANDBOXCONFIG    RESOLVED   AGE
+workerpool.ate.dev/kagent-default   1         1          1       gvisor-default   True       5m6s
+
+NAME                                    AGE
+harness.api.kagent.dev/claude-default   5m6s
+harness.api.kagent.dev/codex-default    5m6s
+harness.api.kagent.dev/kagent-default   5m6s
+harness.api.kagent.dev/workflow         87s
+
+NAME                                              PROVIDER    MODEL
+modelconfig.api.kagent.dev/claude-model-config    Anthropic   claude-haiku-5-5
+modelconfig.api.kagent.dev/default-model-config   OpenAI      claude-haiku-5-5
+
+$ kubectl --context kind-platform get gateway,httproute -A
+NAMESPACE             NAME                                                   CLASS          ADDRESS   PROGRAMMED   AGE
+agentgateway-system   gateway.gateway.networking.k8s.io/agentgateway-proxy   agentgateway             True         3m25s
+agentgateway-system   gateway.gateway.networking.k8s.io/platform-ingress     agentgateway             True         3m39s
+
+NAMESPACE             NAME                                                               HOSTNAMES                    AGE
+agentgateway-system   httproute.gateway.networking.k8s.io/agentgateway-ui-oauth2-proxy   ["agentgateway.localhost"]   3m40s
+agentgateway-system   httproute.gateway.networking.k8s.io/kagent-agents                                               3m23s
+agentgateway-system   httproute.gateway.networking.k8s.io/mcp-argocd                                                  3m23s
+agentgateway-system   httproute.gateway.networking.k8s.io/mcp-gitea                                                   3m22s
+agentgateway-system   httproute.gateway.networking.k8s.io/mcp-kagent-api                                              3m22s
+agentgateway-system   httproute.gateway.networking.k8s.io/mcp-kagent-tools                                            3m22s
+agentgateway-system   httproute.gateway.networking.k8s.io/mcp-phoenix                                                 3m21s
+agentgateway-system   httproute.gateway.networking.k8s.io/mcp-workflow-validator                                      3m21s
+argocd                httproute.gateway.networking.k8s.io/argocd-server                  ["argocd.localhost"]         3m40s
+argocd                httproute.gateway.networking.k8s.io/platform-repo-redirect         ["argocd.localhost"]         3m39s
+gitea                 httproute.gateway.networking.k8s.io/gitea                          ["gitea.localhost"]          3m40s
+kagent                httproute.gateway.networking.k8s.io/kagent-oauth2-proxy            ["kagent.localhost"]         3m40s
+keycloak              httproute.gateway.networking.k8s.io/keycloak-service               ["keycloak.localhost"]       3m40s
+observability         httproute.gateway.networking.k8s.io/phoenix-svc                    ["phoenix.localhost"]        3m40s
+
+$ kubectl --context kind-platform get applications -n argocd
+NAME                  SYNC STATUS   HEALTH STATUS
+agentgateway          Synced        Healthy
+agentgateway-crds     Synced        Healthy
+agentgateway-routes   Synced        Healthy
+agents                Synced        Healthy
+cert-manager          Synced        Healthy
+cnpg-operator         Synced        Healthy
+gateway-api-crds      Synced        Healthy
+harnesses             Synced        Healthy
+ingress               Synced        Healthy
+kagent                Synced        Healthy
+kagent-crds           Synced        Healthy
+keycloak              Synced        Healthy
+keycloak-operator     Synced        Healthy
+metrics-server        Synced        Healthy
+namespaces            Synced        Healthy
+observability         Synced        Healthy
+otel-collector        Synced        Healthy
+phoenix               Synced        Healthy
+platform              Synced        Healthy
+postgres              Synced        Healthy
+sso-secrets           Synced        Healthy
+substrate             Synced        Healthy
+substrate-atelet      Synced        Healthy
+substrate-bootstrap   Synced        Healthy
+substrate-crds        Synced        Healthy
+substrate-podcert     Synced        Healthy
+trust-bundle-gate     Synced        Healthy

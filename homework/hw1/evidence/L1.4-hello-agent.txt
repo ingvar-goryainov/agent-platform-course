@@ -1,0 +1,20 @@
+Wed Dec 23 22:25:08 CET 2026
+$ kubectl --context kind-platform apply -f hello.yaml
+agent.api.kagent.dev/hello created
+$ ./chat.sh
+agent.api.kagent.dev/hello condition met
+SESSION_ID=01a2a4cb-5b7f-795a-83de-a27ec16a647e
+I'm "hello," a Day 1 hello agent: an AI assistant that can read and edit files, search, and run commands in this workspace. I can also ask you questions when I need clarification.
+I'm "hello," a Day 1 hello agent that can read and edit files, search, run commands in this workspace, and ask you questions when I need clarification. I'll remember the word "pelican."
+Keep SESSION_ID=01a2a4cb-5b7f-795a-83de-a27ec16a647e for L1.5
+exit code: 0
+
+$ kubectl --context kind-platform get agent hello -n kagent
+NAME    READY   AGE
+hello   True    22s
+
+$ kubectl ate get actors -a kagent --context kind-platform
+Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.
+ATESPACE   NAME                                           TEMPLATE                     STATE                    WORKER POD                               WORKER IPS    VERSION   AGE
+kagent     447ad174-1e39-4d34-9fac-be02b7bf3086           kagent/claude-96a60d78516c   ACTOR_STATE_SUSPENDING   kagent/kagent-default-7965d96fb5-thzdn   10.244.0.60   4         8s
+kagent     session-01a2a4cb-5b7f-795a-83de-a27ec16a647e   kagent/hello-8afa32dde3bc    ACTOR_STATE_SUSPENDED    <none>                                                 9         17s
