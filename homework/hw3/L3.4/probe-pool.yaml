@@ -1,0 +1,29 @@
+# L3.4 known gaps, probe 2. A throwaway pool of one small worker (2 CPU), so that very few sandboxes fill it,
+# and a template on it. Deleted after the probe; kagent-default is not touched.
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: probe-pool
+  namespace: kagent
+  # The template selects workers by these two labels; without them the golden Actor finds no worker.
+  labels: { kagent.dev/worker-pool-name: probe-pool, kagent.dev/worker-pool-namespace: kagent }
+spec:
+  replicas: 1
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+    - { name: gvisor, configRef: { name: gvisor-default } }
+  template:
+    serviceAccountName: kagent-default
+    resources:
+      requests: { cpu: "2", memory: 2Gi }
+      limits: { cpu: "2", memory: 2Gi }
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: SandboxTemplate
+metadata: { name: probe-park, namespace: kagent }
+spec:
+  workload:
+    image: python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+  substrate:
+    workerPoolRef: { name: probe-pool }
+    snapshotPolicy: { location: s3://ate-snapshots/kagent/ }

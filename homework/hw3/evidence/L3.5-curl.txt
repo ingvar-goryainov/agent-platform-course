@@ -1,0 +1,41 @@
+2026-12-24 16:22:30 CET
+Step 2: curl through the gateway with alice's token and a virtual key.
+
+$ tools/a2a.sh alice ./curl-a2a.sh
+== 1. Agent Card (no session is created)
+{
+  "name": "tools_demo",
+  "interfaces": [
+    "JSONRPC http://127.0.0.1:18091/agents/kagent/tools-demo",
+    "GRPC http://127.0.0.1:18091/agents/kagent/tools-demo/"
+  ]
+}
+== 2. SendMessage: omitting contextId creates a new Session
+{
+  "id": "01a2a8a5-98d4-7ac3-a00e-e3763f409499",
+  "state": "TASK_STATE_COMPLETED",
+  "parts": [
+    {
+      "args": {
+        "a": 2,
+        "b": 3
+      },
+      "id": "toolu_01PKHDUSzhQhfo5Hv9TwjxAY",
+      "name": "get-sum"
+    },
+    {
+      "id": "toolu_01PKHDUSzhQhfo5Hv9TwjxAY",
+      "name": "get-sum",
+      "response": {
+        "output": {
+          "sum": 5
+        }
+      }
+    },
+    "The sum of 2 and 3 is 5."
+  ]
+}
+== 3. no token: a gateway with a JWT policy answers 401; the controller in insecure mode asks for none
+HTTP 401
+(GetTask: same envelope, method GetTask, params {"id": "<task id from step 2>"})
+

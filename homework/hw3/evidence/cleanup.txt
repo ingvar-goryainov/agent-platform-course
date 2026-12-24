@@ -1,0 +1,191 @@
+2026-12-24 16:51:20 CET
+Cleanup of the Day 3 lab objects only.
+
+$ kag agent session delete 01a2a888-effe-71d1-8791-dc28e893a3b1
++--------------------------------------+-------------------+---------+----------------------+
+| ID                                   | AGENT             | STATE   | CREATED              |
++--------------------------------------+-------------------+---------+----------------------+
+| 01a2a888-effe-71d1-8791-dc28e893a3b1 | kagent/tools-demo | DELETED | 2026-12-24T14:51:16Z |
++--------------------------------------+-------------------+---------+----------------------+
+
+$ kag agent session delete 01a2a88a-7e9f-7999-ae9b-a91360ace778
++--------------------------------------+----------------------+---------+----------------------+
+| ID                                   | AGENT                | STATE   | CREATED              |
++--------------------------------------+----------------------+---------+----------------------+
+| 01a2a88a-7e9f-7999-ae9b-a91360ace778 | kagent/tools-demo-gw | DELETED | 2026-12-24T14:52:58Z |
++--------------------------------------+----------------------+---------+----------------------+
+
+$ kag agent session delete 01a2a8a5-9461-7f36-be53-7a89b63c197f
++--------------------------------------+-------------------+---------+----------------------+
+| ID                                   | AGENT             | STATE   | CREATED              |
++--------------------------------------+-------------------+---------+----------------------+
+| 01a2a8a5-9461-7f36-be53-7a89b63c197f | kagent/tools-demo | DELETED | 2026-12-24T15:22:33Z |
++--------------------------------------+-------------------+---------+----------------------+
+
+$ kag agent session delete 01a2a8a5-b5e1-7869-94a0-b35852f87764
++--------------------------------------+-------------------+---------+----------------------+
+| ID                                   | AGENT             | STATE   | CREATED              |
++--------------------------------------+-------------------+---------+----------------------+
+| 01a2a8a5-b5e1-7869-94a0-b35852f87764 | kagent/tools-demo | DELETED | 2026-12-24T15:22:42Z |
++--------------------------------------+-------------------+---------+----------------------+
+
+$ kag agent session delete 01a2a8a5-ca3e-7d7c-b108-0ac562cce554
++--------------------------------------+-------------------+---------+----------------------+
+| ID                                   | AGENT             | STATE   | CREATED              |
++--------------------------------------+-------------------+---------+----------------------+
+| 01a2a8a5-ca3e-7d7c-b108-0ac562cce554 | kagent/tools-demo | DELETED | 2026-12-24T15:22:47Z |
++--------------------------------------+-------------------+---------+----------------------+
+
+$ kag agent session delete 01a2a8a8-4135-7de5-b9d8-9e408cd6b866
++--------------------------------------+----------------------+---------+----------------------+
+| ID                                   | AGENT                | STATE   | CREATED              |
++--------------------------------------+----------------------+---------+----------------------+
+| 01a2a8a8-4135-7de5-b9d8-9e408cd6b866 | kagent/failover-demo | DELETED | 2026-12-24T15:25:28Z |
++--------------------------------------+----------------------+---------+----------------------+
+
+$ cd $LABS && kc -n kagent delete -f L3.2-go-mcp-server/k8s/ --ignore-not-found
+deployment.apps "course-tools-mcp" deleted from kagent namespace
+service "course-tools-mcp" deleted from kagent namespace
+remotemcpserver.api.kagent.dev "course-tools" deleted from kagent namespace
+agenttemplate.api.kagent.dev "tools-demo" deleted from kagent namespace
+agent.api.kagent.dev "tools-demo" deleted from kagent namespace
+
+$ kc -n kagent delete remotemcpserver course-tools-gw --ignore-not-found
+remotemcpserver.api.kagent.dev "course-tools-gw" deleted from kagent namespace
+
+$ kc -n kagent delete agenttemplate,agent tools-demo --ignore-not-found; kc -n kagent delete agent tools-demo-pypi --ignore-not-found
+agent.api.kagent.dev "tools-demo-pypi" deleted from kagent namespace
+
+$ kc -n kagent delete sandboxtemplate py-tools --ignore-not-found; kc -n kagent delete egresspolicy pypi ticket-api --ignore-not-found
+sandboxtemplate.api.kagent.dev "py-tools" deleted from kagent namespace
+egresspolicy.api.kagent.dev "pypi" deleted from kagent namespace
+egresspolicy.api.kagent.dev "ticket-api" deleted from kagent namespace
+
+--- not in the Cleanup section of the labs README
+
+$ kc -n kagent delete agenttemplate,agent tools-demo-gw failover-demo --ignore-not-found; kc -n kagent delete modelconfig gateway-llm --ignore-not-found
+agenttemplate.api.kagent.dev "tools-demo-gw" deleted from kagent namespace
+agenttemplate.api.kagent.dev "failover-demo" deleted from kagent namespace
+agent.api.kagent.dev "tools-demo-gw" deleted from kagent namespace
+agent.api.kagent.dev "failover-demo" deleted from kagent namespace
+modelconfig.api.kagent.dev "gateway-llm" deleted from kagent namespace
+
+$ kc -n kagent delete sandboxtemplate l36-workbench --ignore-not-found; kc -n kagent delete egresspolicy l36-broker --ignore-not-found
+sandboxtemplate.api.kagent.dev "l36-workbench" deleted from kagent namespace
+egresspolicy.api.kagent.dev "l36-broker" deleted from kagent namespace
+
+$ kc -n kagent delete secret course-tools-token course-tools-auth gateway-mcp-auth ticket-auth l36-publish-token --ignore-not-found
+secret "course-tools-token" deleted from kagent namespace
+secret "course-tools-auth" deleted from kagent namespace
+secret "gateway-mcp-auth" deleted from kagent namespace
+secret "ticket-auth" deleted from kagent namespace
+secret "l36-publish-token" deleted from kagent namespace
+
+$ cd $LABS && kc delete -f L3.3-keycloak-authz/gateway/mcp-authz.k8s.yaml --ignore-not-found; kc delete -f L3.1-llm-routing/k8s/02-failover-backend.yaml --ignore-not-found
+agentgatewaybackend.agentgateway.dev "mcp-course-tools" deleted from agentgateway-system namespace
+httproute.gateway.networking.k8s.io "mcp-course-tools" deleted from agentgateway-system namespace
+agentgatewaypolicy.agentgateway.dev "course-tools-authn-authz" deleted from agentgateway-system namespace
+agentgatewaybackend.agentgateway.dev "llm-failover" deleted from agentgateway-system namespace
+httproute.gateway.networking.k8s.io "llm-failover" deleted from agentgateway-system namespace
+agentgatewaypolicy.agentgateway.dev "llm-failover-eviction" deleted from agentgateway-system namespace
+
+$ kc -n agentgateway-system delete secret course-tools-backend-auth openai-secret anthropic-secret --ignore-not-found
+secret "course-tools-backend-auth" deleted from agentgateway-system namespace
+secret "openai-secret" deleted from agentgateway-system namespace
+secret "anthropic-secret" deleted from agentgateway-system namespace
+
+$ kc delete namespace l36 --timeout=180s
+namespace "l36" deleted
+
+$ docker exec platform-control-plane crictl images 2>/dev/null | grep -E "course-tools|python|golang|temurin"
+docker.io/library/course-tools-mcp                      0.1.0                    3cd5e89c38159       8.2MB
+docker.io/library/python                                <none>                   1c0252262bd9a       43.4MB
+
+$ docker exec platform-control-plane crictl rmi docker.io/library/course-tools-mcp@sha256:4b0d37b526b088370d35777b3f04a604442bbf756d28e7aa0e5c8d50d642b58b 1c0252262bd9a 2>&1 | tail -3
+Deleted: docker.io/library/python@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+Deleted: docker.io/library/course-tools-mcp:0.1.0
+
+$ docker rmi course-tools-mcp:0.1.0 | tail -2
+Untagged: course-tools-mcp:0.1.0
+Deleted: sha256:3cd5e89c38159f68b4da6a723cc2b494913e8d1b64bf8c2dc0397a135f827591
+
+$ docker exec platform-control-plane ctr -n k8s.io images rm import-2026-12-24@sha256:8e00aef5abec5f875dbfd5038e9a133d98b232e1b49ef6f9c7c7869cdfff5a99
+import-2026-12-24@sha256:8e00aef5abec5f875dbfd5038e9a133d98b232e1b49ef6f9c7c7869cdfff5a99
+
+--- compared with the state saved before the first lab (names only)
+
+$ for f in kagent gw kagent-workloads secrets ns netpol actors actortemplates images apps users sandboxes; do diff -q $S/base/$f.txt $S/after/$f.txt >/dev/null && echo "$f: same ($(wc -l < $S/after/$f.txt | tr -d " "))" || echo "$f: DIFFERS"; done
+kagent: same (23)
+gw: same (28)
+kagent-workloads: same (23)
+secrets: same (65)
+ns: same (19)
+netpol: same (26)
+actors: same (14)
+actortemplates: same (14)
+images: DIFFERS
+apps: same (27)
+users: same (5)
+sandboxes: same (1)
+
+$ diff <(awk "\$2 ~ /^[0-9a-f]{8}-/{print \$2,\$4}" $S/base/sessions.txt | sort) <(awk "\$2 ~ /^[0-9a-f]{8}-/{print \$2,\$4}" $S/after/sessions.txt | sort) && echo "sessions: same (the 14 older ones are left)"
+sessions: same (the 14 older ones are left)
+
+$ cd $REPO/course/platform && task users -- status
+task: [users] go run . status
+USER         GIT                          KEYCLOAK (kind-platform)     
+alice        mcp-admin, mcp-user          mcp-admin, mcp-user          in sync
+bob          mcp-user                     mcp-user                     in sync
+Keycloak has what Git says.
+
+$ tools/gitea-cmp.sh
+Gitea holds exactly the 161 files of the checkout
+
+$ kc -n kagent get agent hello; kc get applications -n argocd
+NAME    READY   AGE
+hello   True    18h
+NAME                  SYNC STATUS   HEALTH STATUS
+agentgateway          Synced        Healthy
+agentgateway-crds     Synced        Healthy
+agentgateway-routes   Synced        Healthy
+agents                Synced        Healthy
+cert-manager          Synced        Healthy
+cnpg-operator         Synced        Healthy
+gateway-api-crds      Synced        Healthy
+harnesses             Synced        Healthy
+ingress               Synced        Healthy
+kagent                Synced        Healthy
+kagent-crds           Synced        Healthy
+keycloak              Synced        Healthy
+keycloak-operator     Synced        Healthy
+metrics-server        Synced        Healthy
+namespaces            Synced        Healthy
+observability         Synced        Healthy
+otel-collector        Synced        Healthy
+phoenix               Synced        Healthy
+platform              Synced        Healthy
+postgres              Synced        Healthy
+sso-secrets           Synced        Healthy
+substrate             Synced        Healthy
+substrate-atelet      Synced        Healthy
+substrate-bootstrap   Synced        Healthy
+substrate-crds        Synced        Healthy
+substrate-podcert     Synced        Healthy
+trust-bundle-gate     Synced        Healthy
+
+$ kc get applications -n argocd --no-headers | grep -c 'Synced *Healthy'
+27
+
+$ cd $REPO && git status --short && git diff --stat -- course/
+?? homework/hw3/
+
+$ docker exec platform-control-plane crictl rmi 3cd5e89c38159
+Deleted: docker.io/library/import-2026-12-24@sha256:8e00aef5abec5f875dbfd5038e9a133d98b232e1b49ef6f9c7c7869cdfff5a99
+
+$ diff $S/base/images.txt $S/after/images.txt && echo "images in the node: same"
+11a12
+> docker.io/library/import-2026-12-24:<none>
+exit code: 1
+
+The one difference in images: 'crictl images' still lists import-2026-12-24, a name kind load gave to the L3.2 image (ID 3cd5e89c38159). containerd has no image and no content for it ('ctr -n k8s.io images ls' and 'content ls' show nothing), and 'crictl rmi' answers 'no such image'. It is a stale entry of the CRI image cache; containerd was not restarted to clear it.
+

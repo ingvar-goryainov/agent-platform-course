@@ -1,0 +1,63 @@
+# L3.6 on the Platform, with kagent's own objects (no adapter, nothing from the book's cluster setup).
+# Two small services in their own namespace, to have something that checks a credential:
+#   publish  the Go MCP server of L3.2: it answers 401 unless the Authorization header is "Bearer <its token>"
+#   echo     prints the headers it received, so you can read the token the gateway attached
+# Before applying: the image of L3.2 must be in your registry (or loaded into the kind node), and the token:
+#   kubectl create namespace l36
+#   TOKEN=$(openssl rand -hex 16)
+#   kubectl -n l36    create secret generic svc-token         --from-literal=MCP_AUTH_TOKEN="$TOKEN"
+#   kubectl -n kagent create secret generic l36-publish-token --from-literal=token="$TOKEN"; unset TOKEN
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: publish, namespace: l36 }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: publish } }
+  template:
+    metadata: { labels: { app: publish } }
+    spec:
+      containers:
+        - name: server
+          image: docker.io/library/course-tools-mcp@sha256:4b0d37b526b088370d35777b3f04a604442bbf756d28e7aa0e5c8d50d642b58b   # the image of L3.2, loaded into the kind node (no registry)
+          env:
+            - name: MCP_AUTH_TOKEN
+              valueFrom: { secretKeyRef: { name: svc-token, key: MCP_AUTH_TOKEN } }
+          ports: [{ containerPort: 8080 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: publish, namespace: l36 }
+spec:
+  selector: { app: publish }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: echo, namespace: l36 }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: echo } }
+  template:
+    metadata: { labels: { app: echo } }
+    spec:
+      containers:
+        - name: echo
+          image: python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+          command: ["python", "-c"]
+          args:
+            - |
+              import http.server, json
+              class H(http.server.BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      body = json.dumps({k.lower(): v for k, v in self.headers.items()}).encode()
+                      self.send_response(200); self.send_header("content-type", "application/json"); self.end_headers(); self.wfile.write(body)
+                  def log_message(self, *a): pass
+              http.server.HTTPServer(("", 8080), H).serve_forever()
+          ports: [{ containerPort: 8080 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: echo, namespace: l36 }
+spec:
+  selector: { app: echo }
+  ports: [{ port: 8080, targetPort: 8080 }]

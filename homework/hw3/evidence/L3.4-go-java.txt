@@ -1,0 +1,86 @@
+2026-12-24 16:49:38 CET
+Language templates, one at a time. Node memory before: 8.069GiB / 11.67GiB.
+
+$ kc apply -f 22-sandboxtemplate-go.yaml && kc -n kagent wait --for=condition=Ready sandboxtemplate/go-tools --timeout=570s
+egresspolicy.api.kagent.dev/go-modules created
+sandboxtemplate.api.kagent.dev/go-tools created
+sandboxtemplate.api.kagent.dev/go-tools condition met
+
+$ kag sandbox create go-tools --request-id l34-go --name l34go --ttl 15m
+ID                                    TEMPLATE         STATE                OPERATION               EXPIRES               FAILURE
+01a2a8be-df67-769d-b868-6bf1571d3555  kagent/go-tools  RUNTIME_STATE_READY  RUNTIME_OPERATION_NONE  2026-12-24T16:05:11Z  
+
+$ kag sandbox exec 01a2a8be-df67-769d-b868-6bf1571d3555 -- sh -c 'export PATH=$PATH:/usr/local/go/bin HOME=/tmp GOPATH=/tmp/go GOCACHE=/tmp/gc; mkdir -p /tmp/m && cd /tmp/m && go mod init probe >/dev/null 2>&1; go get golang.org/x/text@v0.21.0 2>&1 | tail -3; go env GOPROXY GOSUMDB'
+Process proc-4a678d074078535ca73752ed in sandbox 01a2a8be-df67-769d-b868-6bf1571d3555: started (stdout offset 0, stderr offset 0)
+go: downloading golang.org/x/text v0.21.0
+go: added golang.org/x/text v0.21.0
+https://proxy.golang.org,direct
+sum.golang.org
+Process proc-4a678d074078535ca73752ed: PROCESS_STATE_EXITED, exit_code=0
+
+$ kag sandbox delete 01a2a8be-df67-769d-b868-6bf1571d3555
+ID                                    TEMPLATE         STATE                  OPERATION               EXPIRES               FAILURE
+01a2a8be-df67-769d-b868-6bf1571d3555  kagent/go-tools  RUNTIME_STATE_DELETED  RUNTIME_OPERATION_NONE  2026-12-24T16:05:11Z  
+
+$ kc apply -f 23-sandboxtemplate-java.yaml && kc -n kagent wait --for=condition=Ready sandboxtemplate/java-tools --timeout=570s
+egresspolicy.api.kagent.dev/maven-central created
+sandboxtemplate.api.kagent.dev/java-tools created
+sandboxtemplate.api.kagent.dev/java-tools condition met
+
+$ kag sandbox create java-tools --request-id l34-java --name l34java --ttl 15m
+ID                                    TEMPLATE           STATE                OPERATION               EXPIRES               FAILURE
+01a2a8bf-4dc4-7e91-9074-f8cb1a7419d3  kagent/java-tools  RUNTIME_STATE_READY  RUNTIME_OPERATION_NONE  2026-12-24T16:05:39Z  
+
+$ kag sandbox upload 01a2a8bf-4dc4-7e91-9074-f8cb1a7419d3 $S/Get.java /data/workspace/Get.java
+Wrote 425 bytes to /data/workspace/Get.java
+
+$ kag sandbox exec 01a2a8bf-4dc4-7e91-9074-f8cb1a7419d3 -- sh -c 'export HOME=/tmp PATH=$PATH:/opt/java/openjdk/bin; cd /data/workspace && java Get.java 2>&1 | head -8'
+Process proc-89ec7a63e6fb18f99a748c7c in sandbox 01a2a8bf-4dc4-7e91-9074-f8cb1a7419d3: started (stdout offset 0, stderr offset 0)
+Exception in thread "main" javax.net.ssl.SSLHandshakeException: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+	at java.net.http/jdk.internal.net.http.HttpClientImpl.send(HttpClientImpl.java:928)
+	at java.net.http/jdk.internal.net.http.HttpClientFacade.send(HttpClientFacade.java:133)
+	at Get.main(Get.java:3)
+Caused by: javax.net.ssl.SSLHandshakeException: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at java.base/sun.security.ssl.TransportContext.fatal(TransportContext.java:376)
+	at java.base/sun.security.ssl.TransportContext.fatal(TransportContext.java:319)
+Process proc-89ec7a63e6fb18f99a748c7c: PROCESS_STATE_EXITED, exit_code=0
+
+$ kag sandbox delete 01a2a8bf-4dc4-7e91-9074-f8cb1a7419d3
+ID                                    TEMPLATE           STATE                  OPERATION               EXPIRES               FAILURE
+01a2a8bf-4dc4-7e91-9074-f8cb1a7419d3  kagent/java-tools  RUNTIME_STATE_DELETED  RUNTIME_OPERATION_NONE  2026-12-24T16:05:39Z  
+
+$ kag sandbox create java-tools --request-id l34-java2 --name l34java2 --ttl 15m
+ID                                    TEMPLATE           STATE                OPERATION               EXPIRES               FAILURE
+01a2a8bf-8c2f-7eee-a949-bdc69c122425  kagent/java-tools  RUNTIME_STATE_READY  RUNTIME_OPERATION_NONE  2026-12-24T16:05:55Z  
+
+Diagnosis: which trust does the sandbox get, and does Java work when it is given that bundle?
+
+$ kag sandbox exec 01a2a8bf-8c2f-7eee-a949-bdc69c122425 -- sh -c 'env | grep -E "SSL|CA_|CERT" ; ls /run/kagent/egress; grep -c BEGIN /run/kagent/egress/trust-bundle.pem'
+Process proc-e0114f61a32c8e2dde5e9a6a in sandbox 01a2a8bf-8c2f-7eee-a949-bdc69c122425: started (stdout offset 0, stderr offset 0)
+CURL_CA_BUNDLE=/run/kagent/egress/trust-bundle.pem
+NODE_EXTRA_CA_CERTS=/run/kagent/egress/trust-bundle.pem
+GIT_SSL_CAINFO=/run/kagent/egress/trust-bundle.pem
+SSL_CERT_FILE=/run/kagent/egress/trust-bundle.pem
+AWS_CA_BUNDLE=/run/kagent/egress/trust-bundle.pem
+REQUESTS_CA_BUNDLE=/run/kagent/egress/trust-bundle.pem
+trust-bundle.pem
+1
+Process proc-e0114f61a32c8e2dde5e9a6a: PROCESS_STATE_EXITED, exit_code=0
+
+$ kag sandbox exec 01a2a8bf-8c2f-7eee-a949-bdc69c122425 -- sh -c 'export HOME=/tmp PATH=$PATH:/opt/java/openjdk/bin; cp $JAVA_HOME/lib/security/cacerts /tmp/ts 2>/dev/null || cp /opt/java/openjdk/lib/security/cacerts /tmp/ts; chmod u+w /tmp/ts; csplit -s -z -f /tmp/ca- /run/kagent/egress/trust-bundle.pem "/-BEGIN/" "{*}"; i=0; for f in /tmp/ca-*; do keytool -importcert -noprompt -keystore /tmp/ts -storepass changeit -alias egress$i -file $f >/dev/null 2>&1 && i=$((i+1)); done; echo imported $i; cd /data/workspace && java -Djavax.net.ssl.trustStore=/tmp/ts -Djavax.net.ssl.trustStorePassword=changeit Get.java 2>&1 | head -4'
+Process proc-2b3b014167e564f61469af25 in sandbox 01a2a8bf-8c2f-7eee-a949-bdc69c122425: started (stdout offset 0, stderr offset 0)
+imported 1
+maven central: HTTP 200, 27018 chars
+Process proc-2b3b014167e564f61469af25: PROCESS_STATE_EXITED, exit_code=0
+
+$ kag sandbox delete 01a2a8bf-8c2f-7eee-a949-bdc69c122425
+ID                                    TEMPLATE           STATE                  OPERATION               EXPIRES               FAILURE
+01a2a8bf-8c2f-7eee-a949-bdc69c122425  kagent/java-tools  RUNTIME_STATE_DELETED  RUNTIME_OPERATION_NONE  2026-12-24T16:05:55Z  
+
+$ kc -n kagent delete sandboxtemplate go-tools java-tools; kc -n kagent delete egresspolicy go-modules maven-central
+sandboxtemplate.api.kagent.dev "go-tools" deleted from kagent namespace
+sandboxtemplate.api.kagent.dev "java-tools" deleted from kagent namespace
+egresspolicy.api.kagent.dev "go-modules" deleted from kagent namespace
+egresspolicy.api.kagent.dev "maven-central" deleted from kagent namespace
+

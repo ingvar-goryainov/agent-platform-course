@@ -1,0 +1,46 @@
+2026-12-24 15:51:46 CET
+Part 1, offline: fake MCP server inside the process, scripted model. go version go1.27.5 darwin/arm64, CGO_ENABLED=0, load { 11.08 28.11 19.74 }.
+
+$ go vet ./... && echo "vet: clean"
+vet: clean
+
+$ go test -count=1 -v ./...
+=== RUN   TestApprovedAdminPurges
+--- PASS: TestApprovedAdminPurges (0.00s)
+=== RUN   TestGatewayDenialRoutesToFailureNode
+--- PASS: TestGatewayDenialRoutesToFailureNode (0.00s)
+=== RUN   TestHumanRejectionStopsBeforeTheTool
+--- PASS: TestHumanRejectionStopsBeforeTheTool (0.00s)
+=== RUN   TestParkedWithoutAnAnswer
+--- PASS: TestParkedWithoutAnAnswer (0.00s)
+=== RUN   TestSafeToolNeedsNoApproval
+--- PASS: TestSafeToolNeedsNoApproval (0.00s)
+=== RUN   TestGuardTable
+--- PASS: TestGuardTable (0.00s)
+=== RUN   TestBeforeToolGuardSkipsTheCall
+--- PASS: TestBeforeToolGuardSkipsTheCall (0.00s)
+=== RUN   TestWithoutTheGuardTheGatewayIsTheAuthority
+--- PASS: TestWithoutTheGuardTheGatewayIsTheAuthority (0.00s)
+=== RUN   TestEndpointAuthPutsTheBearerTokenOnTheWire
+--- PASS: TestEndpointAuthPutsTheBearerTokenOnTheWire (0.00s)
+PASS
+ok  	example.invalid/day3-adk-workflow-governed	0.614s
+
+$ go run .
+
+== alice (mcp-admin) asks to purge; a human approves
+user: purge the edge cache
+  PAUSE (a long-running input request): Approve purge-cache(map[cache:edge])? (approve/reject)
+  human answers: approve
+  result: report_ok: purge-cache map[output:map[result:purged edge]]
+
+== bob (mcp-user) asks to purge; a human approves; the gateway denies
+user: purge the edge cache
+  PAUSE (a long-running input request): Approve purge-cache(map[cache:edge])? (approve/reject)
+  human answers: approve
+  result: report_denied: purge-cache Tool execution failed. Details: tool "purge-cache" denied for this caller
+
+== bob asks for a sum; no approval needed
+user: add 2 and 3
+  result: report_ok: get-sum map[output:map[result:5]]
+

@@ -1,0 +1,31 @@
+2026-12-24 16:25:12 CET
+Step 7: kagent on the failover route.
+
+$ kc apply -f $HW/L3.1/gateway-llm.yaml
+modelconfig.api.kagent.dev/gateway-llm created
+agenttemplate.api.kagent.dev/failover-demo created
+agent.api.kagent.dev/failover-demo created
+
+$ kc -n kagent wait --for=condition=Ready agent/failover-demo --timeout=150s
+agent.api.kagent.dev/failover-demo condition met
+
+$ kc -n kagent get modelconfig gateway-llm -o json | jq -c '{conditions:[.status.conditions[]|{type,status,reason}]}'
+{"conditions":[{"type":"Accepted","status":"True","reason":"Accepted"},{"type":"ResolvedRefs","status":"True","reason":"Resolved"}]}
+
+$ kag agent invoke --session 01a2a8a8-4135-7de5-b9d8-9e408cd6b866 --task 'Say pong.'
+pong
+
+$ tools/fo-log.sh
+2026-12-24T15:23:49.656443Z 401 openai gpt-5-mini
+2026-12-24T15:23:49.875016Z 401 openai gpt-5-mini
+2026-12-24T15:23:50.071972Z 401 openai gpt-5-mini
+2026-12-24T15:23:50.965181Z 200 anthropic claude-haiku-5-5
+2026-12-24T15:23:51.627498Z 200 anthropic claude-haiku-5-5
+2026-12-24T15:23:52.373650Z 200 anthropic claude-haiku-5-5
+2026-12-24T15:25:00.764570Z 401 openai gpt-5-mini
+2026-12-24T15:25:01.492742Z 200 anthropic claude-haiku-5-5
+2026-12-24T15:25:02.109060Z 200 anthropic claude-haiku-5-5
+2026-12-24T15:25:02.950173Z 200 anthropic claude-haiku-5-5
+2026-12-24T15:25:03.579854Z 200 anthropic claude-haiku-5-5
+2026-12-24T15:25:30.885541Z 200 anthropic claude-haiku-5-5
+

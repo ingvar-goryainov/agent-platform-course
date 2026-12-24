@@ -1,0 +1,107 @@
+2026-12-24 16:31:42 CET
+On the Platform, the six steps with kagent's own objects. The workbench always sends 'Authorization: Bearer placeholder'.
+
+$ kc create namespace l36
+namespace/l36 created
+
+$ TOKEN=$(openssl rand -hex 16); kc -n l36 create secret generic svc-token --from-literal=MCP_AUTH_TOKEN="$TOKEN"; kc -n kagent create secret generic l36-publish-token --from-literal=token="$TOKEN"; unset TOKEN
+secret/svc-token created
+secret/l36-publish-token created
+
+$ kc apply -f $HW/L3.6/00-services.yaml -f platform/10-workbench.yaml
+deployment.apps/publish created
+service/publish created
+deployment.apps/echo created
+service/echo created
+egresspolicy.api.kagent.dev/l36-broker created
+sandboxtemplate.api.kagent.dev/l36-workbench created
+
+$ kc -n l36 rollout status deploy/publish --timeout=120s; kc -n l36 rollout status deploy/echo --timeout=200s
+Waiting for deployment "publish" rollout to finish: 0 of 1 updated replicas are available...
+deployment "publish" successfully rolled out
+Waiting for deployment "echo" rollout to finish: 0 of 1 updated replicas are available...
+deployment "echo" successfully rolled out
+
+$ kc -n kagent wait --for=condition=Ready sandboxtemplate/l36-workbench --timeout=300s
+sandboxtemplate.api.kagent.dev/l36-workbench condition met
+
+$ kag sandbox create l36-workbench --request-id l36-1798126328 --name l36
+ID                                    TEMPLATE              STATE                OPERATION               EXPIRES               FAILURE
+01a2a8ae-5fd1-76f5-9ee4-d08185be4752  kagent/l36-workbench  RUNTIME_STATE_READY  RUNTIME_OPERATION_NONE  2026-12-24T16:32:09Z  
+
+--- step 1: the policy does not name the echo host
+
+$ tools/call.sh echo
+echo: no answer: URLError <urlopen error [Errno -2] Name or service not known>
+
+--- step 2: the policy names the publish host only
+
+$ tools/call.sh publish
+publish: HTTP 401 unauthorized
+
+--- step 3: add secretKeyRef
+
+$ kc apply -f platform/20-policy-secret.yaml && sleep 10
+egresspolicy.api.kagent.dev/l36-broker configured
+
+$ tools/call.sh publish
+publish: HTTP 200
+
+--- step 4: ask for a Secret that does not exist
+
+$ kc apply -f platform/40-policy-missing-secret.yaml && sleep 15
+egresspolicy.api.kagent.dev/l36-broker configured
+
+$ tools/call.sh publish
+Error: start process in sandbox 01a2a8ae-5fd1-76f5-9ee4-d08185be4752: command may have started; do not blindly retry: rpc error: code = DeadlineExceeded desc = context deadline exceeded
+
+$ kc -n kagent get sandboxtemplate l36-workbench -o json | jq -c '.status.conditions[]|select(.type=="EgressPoliciesApplied")|{type,status,reason,message}'
+{"type":"EgressPoliciesApplied","status":"False","reason":"InvalidEgressPolicy","message":"kagent/l36-broker: resolve Secret \"no-such-secret\": secrets \"no-such-secret\" not found"}
+
+--- step 5: Actor JWT for the echo host
+
+$ kc apply -f platform/30-policy-actor-jwt.yaml && sleep 10
+egresspolicy.api.kagent.dev/l36-broker configured
+
+$ tools/call.sh echo
+echo saw a JWT: {"iss": "https://idp.ate-system.svc", "sub": "actor/kagent/session-01a2a8ae-5fd1-76f5-9ee4-d08185be4752", "aud": ["l36-echo"]} lifetime 600 s
+
+--- step 6: suspend, resume, publish
+
+$ kag sandbox suspend 01a2a8ae-5fd1-76f5-9ee4-d08185be4752; sleep 5; kag sandbox list | grep -E 'ID|l36'
+ID                                    TEMPLATE              STATE                    OPERATION               EXPIRES               FAILURE
+01a2a8ae-5fd1-76f5-9ee4-d08185be4752  kagent/l36-workbench  RUNTIME_STATE_SUSPENDED  RUNTIME_OPERATION_NONE  2026-12-24T16:32:09Z  
+ID                                    TEMPLATE              STATE                    OPERATION               EXPIRES               FAILURE
+01a2a8ae-5fd1-76f5-9ee4-d08185be4752  kagent/l36-workbench  RUNTIME_STATE_SUSPENDED  RUNTIME_OPERATION_NONE  2026-12-24T16:32:09Z  
+
+$ kag sandbox resume 01a2a8ae-5fd1-76f5-9ee4-d08185be4752
+ID                                    TEMPLATE              STATE                OPERATION               EXPIRES               FAILURE
+01a2a8ae-5fd1-76f5-9ee4-d08185be4752  kagent/l36-workbench  RUNTIME_STATE_READY  RUNTIME_OPERATION_NONE  2026-12-24T16:32:09Z  
+
+$ tools/call.sh publish
+publish: HTTP 200
+
+$ kc -n ate-system logs deploy/atenet-egress --since=5m | grep 'publish.l36\|echo.l36' | awk '{t=$1; h=p=s="-"; for(i=2;i<=NF;i++){split($i,a,"="); if(a[1]=="http.host")h=a[2]; if(a[1]=="http.status")s=a[2]} print t, h, s}'
+2026-12-24T15:32:14.337297Z publish.l36.svc.cluster.local 401
+2026-12-24T15:32:26.698321Z publish.l36.svc.cluster.local 200
+2026-12-24T15:33:25.673886Z echo.l36.svc.cluster.local 200
+2026-12-24T15:33:35.033452Z publish.l36.svc.cluster.local 200
+
+--- step 4 again: the first try ended in DeadlineExceeded from the exec itself, not in an answer of the workbench
+
+$ kc apply -f platform/40-policy-missing-secret.yaml && sleep 20
+egresspolicy.api.kagent.dev/l36-broker configured
+
+$ tools/call.sh publish
+publish: no answer: URLError <urlopen error [Errno -2] Name or service not known>
+
+$ kc apply -f platform/30-policy-actor-jwt.yaml && sleep 10
+egresspolicy.api.kagent.dev/l36-broker configured
+
+$ tools/call.sh publish
+publish: HTTP 200
+
+$ kag sandbox delete 01a2a8ae-5fd1-76f5-9ee4-d08185be4752
+ID                                    TEMPLATE              STATE                  OPERATION               EXPIRES               FAILURE
+01a2a8ae-5fd1-76f5-9ee4-d08185be4752  kagent/l36-workbench  RUNTIME_STATE_DELETED  RUNTIME_OPERATION_NONE  2026-12-24T16:32:09Z  
+

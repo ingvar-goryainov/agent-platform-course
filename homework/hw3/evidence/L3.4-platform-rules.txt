@@ -1,0 +1,18 @@
+2026-12-24 16:39:58 CET
+Checkpoint additions: the two Platform rules of ADR-0013.
+
+$ cd $REPO && grep -rn 'kind: EgressPolicy' course/platform | wc -l; grep -rnE 'origin: .*\*' course/platform || echo 'no EgressPolicy origin with * in course/platform'
+       4
+no EgressPolicy origin with * in course/platform
+
+$ kc get egresspolicies -A -o json | jq -r '.items[]|.metadata.name+": "+([.spec.destinations[].origin]|join(" "))'
+l36-broker: http://publish.l36.svc.cluster.local:8080 http://echo.l36.svc.cluster.local:8080
+pypi: https://pypi.org https://files.pythonhosted.org
+ticket-api: https://tickets.example.com
+
+$ cd $REPO && grep -rn '169\.254' course/platform || echo 'no 169.254 rule in course/platform'
+no 169.254 rule in course/platform
+
+$ kc get networkpolicy -A -o json | jq -r '[.items[]|select(tostring|test("169\.254"))|.metadata.namespace+"/"+.metadata.name]|if length==0 then "no NetworkPolicy in the cluster names 169.254" else .[] end'
+no NetworkPolicy in the cluster names 169.254
+

@@ -1,0 +1,47 @@
+# L3.2 k8s/10-deployment.yaml with the image filled in: the digest of the image loaded into the kind node (no registry).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: course-tools-mcp
+  namespace: kagent
+  labels: {app: course-tools-mcp}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: course-tools-mcp}
+  template:
+    metadata:
+      labels: {app: course-tools-mcp}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: server
+          image: docker.io/library/course-tools-mcp@sha256:4b0d37b526b088370d35777b3f04a604442bbf756d28e7aa0e5c8d50d642b58b
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - name: MCP_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef: {name: course-tools-token, key: MCP_AUTH_TOKEN}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: course-tools-mcp
+  namespace: kagent
+spec:
+  selector: {app: course-tools-mcp}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

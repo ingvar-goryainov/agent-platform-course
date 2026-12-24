@@ -1,0 +1,47 @@
+2026-12-24 16:23:35 CET
+Part C on the Platform. The primary group gets a deliberately wrong OpenAI key; the Anthropic key is copied Secret to Secret. k8s/00-gateway.yaml is not applied.
+
+$ kc -n agentgateway-system create secret generic openai-secret --from-literal=Authorization=sk-deliberately-wrong
+secret/openai-secret created
+
+$ kc -n agentgateway-system get secret llm-secret -o json | jq '{apiVersion,kind,type,data,metadata:{name:"anthropic-secret",namespace:.metadata.namespace}}' | kc apply -f -
+secret/anthropic-secret created
+
+$ kc apply -f k8s/02-failover-backend.yaml
+agentgatewaybackend.agentgateway.dev/llm-failover created
+httproute.gateway.networking.k8s.io/llm-failover created
+agentgatewaypolicy.agentgateway.dev/llm-failover-eviction created
+
+$ kc -n agentgateway-system get agentgatewaybackend/llm-failover httproute/llm-failover agentgatewaypolicy/llm-failover-eviction -o json | jq -r '.items[]|.kind+": "+([(.status.conditions//[])[], (.status.parents//[])[].conditions[], (.status.ancestors//[])[].conditions[]]|map(.type+"="+.status)|join(" "))'
+AgentgatewayBackend: Accepted=True
+HTTPRoute: Accepted=True ResolvedRefs=True
+AgentgatewayPolicy: Accepted=True Attached=True
+
+$ ./test.sh platform
+call 1: HTTP 401  model=-  Incorrect API key provided: sk-delib*********ron
+call 2: HTTP 401  model=-  Incorrect API key provided: sk-delib*********ron
+call 3: HTTP 401  model=-  Incorrect API key provided: sk-delib*********ron
+call 4: HTTP 200  model=claude-haiku-5-5  pong
+call 5: HTTP 200  model=claude-haiku-5-5  pong
+call 6: HTTP 200  model=claude-haiku-5-5  pong
+
+After the 60 s eviction the primary is tried again:
+
+$ CALLS=5 ./test.sh platform
+call 1: HTTP 401  model=-  Incorrect API key provided: sk-delib*********ron
+call 2: HTTP 200  model=claude-haiku-5-5  pong
+call 3: HTTP 200  model=claude-haiku-5-5  pong
+call 4: HTTP 200  model=claude-haiku-5-5  pong
+call 5: HTTP 200  model=claude-haiku-5-5  pong
+
+$ kc -n agentgateway-system get cluster.postgresql.cnpg.io agentgateway-pg -o custom-columns=NAME:.metadata.name,INSTANCES:.status.instances,STATUS:.status.phase
+NAME              INSTANCES   STATUS
+agentgateway-pg   1           Cluster in healthy state
+
+$ kc -n agentgateway-system get agentgatewayparameters agentgateway-proxy -o json | jq -c '.spec.env'
+[{"name":"REQUEST_LOG_DATABASE_URL","valueFrom":{"secretKeyRef":{"key":"uri","name":"agentgateway-pg-app"}}}]
+
+Part D, the gateway UI (signed in as alice): screenshots/agentgateway-L3.1-logs.png, -logs-401.png, -analytics-provider.png, -analytics-model.png.
+With the filter 401, four rows are from OpenAI: three at 16:23:49-50 (= consecutiveFailures) and one at 16:25:00 after the readmission. The other 401 rows are older 'api key authentication failed' calls of an unknown model, not part of this lab.
+Analytics, last hour: 47,798 tokens, all anthropic / claude-haiku-5-5; openai / gpt-5-mini is listed with no tokens.
+

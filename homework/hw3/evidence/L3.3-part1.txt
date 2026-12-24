@@ -1,0 +1,40 @@
+2026-12-24 15:52:01 CET
+Part 1: Keycloak tokens, gateway objects, per-tool rules. Tokens stay in shell variables; only selected claims are printed.
+
+$ ./get-token.sh alice | tools/claims.sh
+{"iss":"http://keycloak.localhost:8080/realms/platform","aud":"account","sub":"39a5899d-06b5-4f59-b652-ed7d62df5e4a","azp":"platform-cli","roles":["mcp-user","mcp-admin"],"lifetime_s":300}
+
+$ ./get-token.sh bob | tools/claims.sh
+{"iss":"http://keycloak.localhost:8080/realms/platform","aud":"account","sub":"69685c2a-97a0-411c-8531-531f2ce0fca0","azp":"platform-cli","roles":["mcp-user"],"lifetime_s":300}
+
+$ kc -n agentgateway-system create secret generic course-tools-backend-auth --from-literal=Authorization="$(kc -n kagent get secret course-tools-auth -o jsonpath='{.data.Authorization}' | base64 -d)"
+secret/course-tools-backend-auth created
+
+$ kc apply -f gateway/mcp-authz.k8s.yaml
+agentgatewaybackend.agentgateway.dev/mcp-course-tools created
+httproute.gateway.networking.k8s.io/mcp-course-tools created
+agentgatewaypolicy.agentgateway.dev/course-tools-authn-authz created
+
+$ kc -n agentgateway-system get agentgatewaypolicy course-tools-authn-authz -o jsonpath='{.status.ancestors[0].conditions[*].message}{"
+"}'
+Policy accepted Attached to all targets
+
+$ ./test.sh
+== no virtual key: expect 401 from the gateway
+   HTTP 401
+== virtual key, no Keycloak token: expect 401 'authentication failed'
+authentication failed   HTTP 401
+
+== bob (roles in the token: mcp-user)
+   tools/list:  ["echo","get-sum"]
+   get-sum 2+3: {"sum":5}
+   purge-cache: {"code":-32602,"message":"unknown resource"}
+== alice (roles in the token: mcp-user, mcp-admin)
+   tools/list:  ["echo","get-sum","purge-cache"]
+   get-sum 2+3: {"sum":5}
+   purge-cache: {"purged":"reports"}
+
+$ tools/raw.sh bob tools/call '{"name":"purge-cache","arguments":{"scope":"reports"}}'
+{"jsonrpc":"2.0","id":4,"error":{"code":-32602,"message":"unknown resource"}}
+HTTP 400
+

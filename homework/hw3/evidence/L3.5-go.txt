@@ -1,0 +1,26 @@
+2026-12-24 16:22:36 CET
+Step 3: the Go client through the gateway. go version go1.27.5 darwin/arm64, CGO_ENABLED=0.
+
+$ tools/a2a.sh alice ". $HW/tools/goclient.sh"
+== 1. new session
+go: downloading github.com/a2aproject/a2a-go/v2 v2.7.0
+go: downloading golang.org/x/mod v0.38.0
+task=01a2a8a5-b86f-770b-b2b1-03c8a2594e38 context=01a2a8a5-b5e1-7869-94a0-b35852f87764 state=TASK_STATE_COMPLETED
+
+
+The sum of 2 and 3 is 5.
+== 2. same context: the Session continues
+task=01a2a8a5-c37c-7a2f-8729-e8f457e7e39b context=01a2a8a5-b5e1-7869-94a0-b35852f87764 state=TASK_STATE_COMPLETED
+You asked me to add 2 and 3. The result was 5.
+== 3. streaming
+event 1: *a2a.Task
+event 2: *a2a.Task
+event 3: *a2a.TaskStatusUpdateEvent
+event 4: *a2a.TaskArtifactUpdateEvent
+event 5: *a2a.TaskArtifactUpdateEvent
+event 6: *a2a.TaskArtifactUpdateEvent
+event 7: *a2a.TaskArtifactUpdateEvent
+event 8: *a2a.TaskArtifactUpdateEvent
+event 9: *a2a.Task
+stream ended after 9 events
+

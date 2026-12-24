@@ -1,0 +1,78 @@
+2026-12-24 16:40:53 CET
+Known gaps, probe 2: create and resume when the pool is full.
+
+$ kc apply -f $HW/L3.4/probe-pool.yaml && kc -n kagent wait --for=condition=Ready sandboxtemplate/probe-park --timeout=400s
+workerpool.ate.dev/probe-pool created
+sandboxtemplate.api.kagent.dev/probe-park created
+error: timed out waiting for the condition on sandboxtemplates/probe-park
+exit code: 1
+
+$ kubectl ate --context kind-platform get workers 2>/dev/null
+NAME                                   POOL             STATE                 ACTORS   CPU(MILLICORES)   MEMORY         POD                                      AGE
+39017225-8bf9-436b-abc5-5ee9cf51293c   kagent-default   WORKER_STATE_ACTIVE   0/1000   0/8000            0/12167444Ki   kagent/kagent-default-7965d96fb5-thzdn   18h
+eee99239-1806-4fd4-8145-338e3d2b9615   probe-pool       WORKER_STATE_ACTIVE   0/1000   0/2000            0/1984Mi       kagent/probe-pool-649f49868-d9pzq        6m40s
+
+The first try failed: 'AssignWorker: no worker has room for the actor' in ate-api-server. The template selects workers by the labels kagent.dev/worker-pool-name and -namespace, which my WorkerPool did not have.
+
+$ kc apply -f $HW/L3.4/probe-pool.yaml && kc -n kagent wait --for=condition=Ready sandboxtemplate/probe-park --timeout=400s
+workerpool.ate.dev/probe-pool configured
+sandboxtemplate.api.kagent.dev/probe-park unchanged
+sandboxtemplate.api.kagent.dev/probe-park condition met
+
+$ kubectl ate --context kind-platform get workers 2>/dev/null
+NAME                                   POOL             STATE                 ACTORS   CPU(MILLICORES)   MEMORY         POD                                      AGE
+39017225-8bf9-436b-abc5-5ee9cf51293c   kagent-default   WORKER_STATE_ACTIVE   0/1000   0/8000            0/12167444Ki   kagent/kagent-default-7965d96fb5-thzdn   18h
+eee99239-1806-4fd4-8145-338e3d2b9615   probe-pool       WORKER_STATE_ACTIVE   0/1000   0/2000            0/1984Mi       kagent/probe-pool-649f49868-d9pzq        7m10s
+
+$ tools/park.sh
+16:48:11 $ kagent sandbox create probe-park --request-id park-a --name park-a --ttl 20m
+ID                                    TEMPLATE           STATE                OPERATION               EXPIRES               FAILURE
+01a2a8bd-114e-7c10-a72b-5f50709d038a  kagent/probe-park  RUNTIME_STATE_READY  RUNTIME_OPERATION_NONE  2026-12-24T16:08:12Z  
+   -> exit 0 after 1.325 s
+--- the worker is full: a second create
+16:48:13 $ kagent sandbox create probe-park --request-id park-b --name park-b --ttl 20m
+Error: create sandbox (retry with request-id "park-b" and identical inputs): rpc error: code = Unavailable desc = Sandbox operation failed
+   -> exit 1 after .6421 s
+01a2a8bd-114e-7c10-a72b-5f50709d038a  kagent/probe-park  RUNTIME_STATE_READY     RUNTIME_OPERATION_NONE    2026-12-24T16:08:12Z  
+01a2a8bd-17f9-7477-a1fb-41ad06225816  kagent/probe-park  RUNTIME_STATE_CREATING  RUNTIME_OPERATION_CREATE  2026-12-24T16:08:14Z  Runtime operation is pending; retry the lifecycle request
+--- suspend A, create C in its place
+16:48:15 $ kagent sandbox suspend 01a2a8bd-114e-7c10-a72b-5f50709d038a
+ID                                    TEMPLATE           STATE                    OPERATION               EXPIRES               FAILURE
+01a2a8bd-114e-7c10-a72b-5f50709d038a  kagent/probe-park  RUNTIME_STATE_SUSPENDED  RUNTIME_OPERATION_NONE  2026-12-24T16:08:12Z  
+   -> exit 0 after .8439 s
+16:48:15 $ kagent sandbox create probe-park --request-id park-c --name park-c --ttl 20m
+ID                                    TEMPLATE           STATE                OPERATION               EXPIRES               FAILURE
+01a2a8bd-2039-78c6-92bb-b1dee6e757c9  kagent/probe-park  RUNTIME_STATE_READY  RUNTIME_OPERATION_NONE  2026-12-24T16:08:16Z  
+   -> exit 0 after .8148 s
+--- resume A while C holds the worker
+16:48:17 $ kagent sandbox resume 01a2a8bd-114e-7c10-a72b-5f50709d038a
+Error: resume sandbox 01a2a8bd-114e-7c10-a72b-5f50709d038a: rpc error: code = Unavailable desc = Sandbox operation failed
+   -> exit 1 after .6367 s
+01a2a8bd-114e-7c10-a72b-5f50709d038a  kagent/probe-park  RUNTIME_STATE_SUSPENDED  RUNTIME_OPERATION_RESUME  2026-12-24T16:08:12Z  Runtime operation is pending; retry the lifecycle request
+01a2a8bd-17f9-7477-a1fb-41ad06225816  kagent/probe-park  RUNTIME_STATE_CREATING   RUNTIME_OPERATION_CREATE  2026-12-24T16:08:14Z  Runtime operation is pending; retry the lifecycle request
+01a2a8bd-2039-78c6-92bb-b1dee6e757c9  kagent/probe-park  RUNTIME_STATE_READY      RUNTIME_OPERATION_NONE    2026-12-24T16:08:16Z  
+--- free the place, do nothing for 60 s
+16:48:18 $ kagent sandbox delete 01a2a8bd-2039-78c6-92bb-b1dee6e757c9
+ID                                    TEMPLATE           STATE                  OPERATION               EXPIRES               FAILURE
+01a2a8bd-2039-78c6-92bb-b1dee6e757c9  kagent/probe-park  RUNTIME_STATE_DELETED  RUNTIME_OPERATION_NONE  2026-12-24T16:08:16Z  
+   -> exit 0 after .6734 s
+01a2a8bd-114e-7c10-a72b-5f50709d038a  kagent/probe-park  RUNTIME_STATE_SUSPENDED  RUNTIME_OPERATION_RESUME  2026-12-24T16:08:12Z  Runtime operation is pending; retry the lifecycle request
+01a2a8bd-17f9-7477-a1fb-41ad06225816  kagent/probe-park  RUNTIME_STATE_CREATING   RUNTIME_OPERATION_CREATE  2026-12-24T16:08:14Z  Runtime operation is pending; retry the lifecycle request
+--- resume A again
+16:49:20 $ kagent sandbox resume 01a2a8bd-114e-7c10-a72b-5f50709d038a
+ID                                    TEMPLATE           STATE                OPERATION               EXPIRES               FAILURE
+01a2a8bd-114e-7c10-a72b-5f50709d038a  kagent/probe-park  RUNTIME_STATE_READY  RUNTIME_OPERATION_NONE  2026-12-24T16:08:12Z  
+   -> exit 0 after .9034 s
+16:49:21 $ kagent sandbox exec 01a2a8bd-114e-7c10-a72b-5f50709d038a -- python -c print("A runs")
+Process proc-25cbe798aedd11d453315637 in sandbox 01a2a8bd-114e-7c10-a72b-5f50709d038a: started (stdout offset 0, stderr offset 0)
+A runs
+Process proc-25cbe798aedd11d453315637: PROCESS_STATE_EXITED, exit_code=0
+   -> exit 0 after 1.293 s
+--- after cleanup
+
+$ kc -n kagent delete sandboxtemplate probe-park probe-loopback; kc -n kagent delete egresspolicy probe-loopback; kc -n kagent delete workerpool.ate.dev probe-pool
+sandboxtemplate.api.kagent.dev "probe-park" deleted from kagent namespace
+sandboxtemplate.api.kagent.dev "probe-loopback" deleted from kagent namespace
+egresspolicy.api.kagent.dev "probe-loopback" deleted from kagent namespace
+workerpool.ate.dev "probe-pool" deleted from kagent namespace
+

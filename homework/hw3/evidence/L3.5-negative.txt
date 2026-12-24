@@ -1,0 +1,48 @@
+2026-12-24 16:23:01 CET
+Step 4: negative tests. All through the gateway unless said otherwise.
+
+$ tools/a2a.sh alice ". $HW/tools/neg.sh"
+== a. no virtual key, good token
+   HTTP 401
+== b. virtual key, no token
+authentication failed
+   HTTP 401
+== c. virtual key, a string that is not a token
+authentication failed
+   HTTP 401
+== d. virtual key, token with a changed signature
+authentication failed
+   HTTP 401
+   expired token: 1531 s after exp
+== e. virtual key, expired token (the one of L3.3 step 5)
+authentication failed
+   HTTP 401
+== f. audience: the token alice got through platform-cli
+{"aud":"account","azp":"platform-cli"}
+==    ...is it accepted for the agents?
+   HTTP 200
+== g. Go client with a wrong token
+2026/12/24 16:23:04 send: unexpected HTTP status: 401 Unauthorized
+exit status 1
+
+h. Direct to the controller on :8083, past the gateway.
+
+$ kc -n kagent get svc kagent-controller -o jsonpath='{.spec.type} {.spec.ports[*].port} nodePort={.spec.ports[*].nodePort}{"
+"}'
+ClusterIP 8083 nodePort=
+
+$ curl -s -m 5 -o /dev/null -w 'HTTP %{http_code}
+' http://localhost:8083/agents/kagent/tools-demo/.well-known/agent-card.json
+HTTP 000
+exit code: 7
+
+$ kc -n default run l35-probe --image=docker.io/alpine/k8s:1.37.4 --image-pull-policy=IfNotPresent --restart=Never --rm -i --quiet -- curl -s -m 8 -o /dev/null -w 'from namespace default, no token: HTTP %{http_code}
+' http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/tools-demo/.well-known/agent-card.json
+from namespace default, no token: HTTP 000
+pod default/l35-probe terminated (Error)
+exit code: 28
+
+$ kc -n kagent run l35-probe --image=docker.io/alpine/k8s:1.37.4 --image-pull-policy=IfNotPresent --restart=Never --rm -i --quiet -- curl -s -m 8 -o /dev/null -w 'from namespace kagent, no token: HTTP %{http_code}
+' http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/tools-demo/.well-known/agent-card.json
+from namespace kagent, no token: HTTP 200
+

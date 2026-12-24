@@ -1,0 +1,11 @@
+2026-12-24 16:22:29 CET
+Step 1: the route is already there, owned by ArgoCD. The lab file was compared, not applied.
+
+$ kc -n agentgateway-system get httproute/kagent-agents agentgatewaybackend/kagent-a2a agentgatewaypolicy/kagent-agents-client-auth -o json | jq -c '.items[]|{kind,name:.metadata.name,argocd:(.metadata.annotations["argocd.argoproj.io/tracking-id"]|split(":")[0]),spec}'
+{"kind":"HTTPRoute","name":"kagent-agents","argocd":"agentgateway-routes","spec":{"parentRefs":[{"group":"gateway.networking.k8s.io","kind":"Gateway","name":"agentgateway-proxy","sectionName":"mcp"}],"rules":[{"backendRefs":[{"group":"agentgateway.dev","kind":"AgentgatewayBackend","name":"kagent-a2a","weight":1}],"matches":[{"path":{"type":"PathPrefix","value":"/agents/"}}]}]}}
+{"kind":"AgentgatewayBackend","name":"kagent-a2a","argocd":"agentgateway-routes","spec":{"a2a":{"host":"kagent-controller.kagent.svc.cluster.local","port":8083}}}
+{"kind":"AgentgatewayPolicy","name":"kagent-agents-client-auth","argocd":"agentgateway-routes","spec":{"targetRefs":[{"group":"gateway.networking.k8s.io","kind":"HTTPRoute","name":"kagent-agents"}],"traffic":{"jwtAuthentication":{"mode":"Strict","providers":[{"issuer":"http://keycloak.localhost:8080/realms/platform","jwks":{"remote":{"url":"http://keycloak-service.keycloak.svc:8080/realms/platform/protocol/openid-connect/certs"}}}]}}}}
+
+$ kc diff -f gateway/a2a-route.k8s.yaml
+exit code: 0 (0 = the live objects already equal the lab's file; nothing printed)
+

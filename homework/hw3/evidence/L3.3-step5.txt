@@ -1,0 +1,87 @@
+2026-12-24 15:52:31 CET
+Part 1 step 5: kagent reaches the tools through the gateway with bob's token (lifetime 300 s).
+
+$ kc -n kagent create secret generic gateway-mcp-auth --from-literal=Authorization="Bearer $(./get-token.sh bob)"
+secret/gateway-mcp-auth created
+
+$ kc apply -f gateway/remotemcpserver-via-gateway.yaml
+remotemcpserver.api.kagent.dev/course-tools-gw created
+
+$ kc -n kagent wait --for=condition=Accepted remotemcpserver/course-tools-gw --timeout=90s
+remotemcpserver.api.kagent.dev/course-tools-gw condition met
+
+$ kc -n kagent get remotemcpserver course-tools-gw -o jsonpath='{.status.discoveredTools[*].name}{"
+"}'
+echo get-sum
+
+$ kc apply -f $HW/L3.3/tools-demo-gw.yaml
+agenttemplate.api.kagent.dev/tools-demo-gw created
+agent.api.kagent.dev/tools-demo-gw created
+
+$ kc -n kagent wait --for=condition=Ready agent/tools-demo-gw --timeout=150s
+agent.api.kagent.dev/tools-demo-gw condition met
+
+$ kag agent invoke --session 01a2a88a-7e9f-7999-ae9b-a91360ace778 --task 'Use get-sum to add 20 and 22.'
+The sum of 20 and 22 is 42.
+
+$ kag agent invoke --session 01a2a88a-7e9f-7999-ae9b-a91360ace778 --task 'List the tools you have. Do you have purge-cache?'
+The sum of 20 and 22 is 42.
+
+I don't have a `purge-cache` tool. My tools are:
+
+- **get-sum**: adds two numbers
+- **echo**: returns the given text unchanged
+- **read_file**: reads a file with line numbers
+- **write_file**: writes or overwrites a file
+- **edit_file**: replaces an exact string in a file
+- **list_files**: lists files and directories
+- **grep_file**: searches files for a regex pattern
+- **bash**: runs a shell command in the sandbox
+- **ask_user**: asks you clarifying questions
+
+If you need a cache purged, I could try it through `bash` if the right command or path exists in this sandbox, but I haven't checked for one.
+
+$ tools/tasks.sh tools-demo-gw 01a2a88a-7e9f-7999-ae9b-a91360ace778
+{"state":"TASK_STATE_COMPLETED","parts":["Use get-sum to add 20 and 22.",{"name":"get-sum","args":{"a":20,"b":22},"response":null},{"name":"get-sum","args":null,"response":{"output":{"sum":42}}},"The sum of 20 and 22 is 42."]}
+{"state":"TASK_STATE_COMPLETED","parts":["List the tools you have. Do you have purge-cache?","The sum of 20 and 22 is 42.\n\nI don't have a `purge-cache` tool. My tools are:\n\n- **get-sum**: adds two numbers\n- **echo*"]}
+
+320 s after the Secret was made (token lifetime 300 s):
+
+$ JWT=$(kc -n kagent get secret gateway-mcp-auth -o jsonpath='{.data.Authorization}' | base64 -d | cut -d' ' -f2) tools/raw.sh bob tools/list '{}'
+event: message
+data: {"jsonrpc":"2.0","id":4,"result":{"tools":[{"name":"echo","description":"Return the given text unchanged.","inputSchema":{"type":"object","properties":{"text":{"type":"string","description":"text to echo back"}},"required":["text"],"additionalProperties":false},"outputSchema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"],"additionalProperties":false}},{"name":"get-sum","description":"Add two numbers.","inputSchema":{"type":"object","properties":{"a":{"type":"number","description":"first number"},"b":{"type":"number","description":"second number"}},"required":["a","b"],"additionalProperties":false},"outputSchema":{"type":"object","properties":{"sum":{"type":"number"}},"required":["sum"],"additionalProperties":false}}]}}
+
+
+HTTP 200
+
+$ kag agent invoke --session 01a2a88a-7e9f-7999-ae9b-a91360ace778 --task 'Use get-sum to add 1 and 1.'
+The sum of 1 and 1 is 2.
+
+$ tools/tasks.sh tools-demo-gw 01a2a88a-7e9f-7999-ae9b-a91360ace778 | tail -1
+{"state":"TASK_STATE_COMPLETED","parts":["Use get-sum to add 1 and 1.",{"name":"get-sum","args":{"a":1,"b":1},"response":null},{"name":"get-sum","args":null,"response":{"output":{"sum":2}}},"The sum of 1 and 1 is 2."]}
+
+$ kc -n agentgateway-system logs deploy/agentgateway-proxy --since=2m | grep 'mcp/course-tools' | grep 'status=401\|"http.status":401' | tail -2 | grep -o 'http.path=[^ ]*\|http.status=[^ ]*\|error="[^"]*"' | paste -sd' ' -
+
+$ tools/expiry.sh
+40 s after exp: HTTP 200
+50 s after exp: HTTP 200
+61 s after exp: HTTP 200
+71 s after exp: HTTP 401
+authentication failed
+
+$ kag agent invoke --session 01a2a88a-7e9f-7999-ae9b-a91360ace778 --task 'Use get-sum to add 7 and 8.'
+I couldn't get the sum of 7 and 8 from `get-sum`. The call failed with "tool 'get-sum' not found," and the error lists the available tools as `read_file`, `write_file`, `edit_file`, `list_files`, `grep_file`, `bash`, and `ask_user`. The earlier `get-sum` calls worked, so the tool may have become unavailable during this session.
+
+The 7 + 8 = 15 is my own arithmetic, not a tool result. I can retry `get-sum` if you want, or you can check the registration on your side.
+
+I also need to correct my earlier answer about my tools. I listed `echo` and `get-sum` as available, and the current error doesn't include `echo`. My list was inaccurate, and I shouldn't have presented it as complete.
+
+$ tools/tasks.sh tools-demo-gw 01a2a88a-7e9f-7999-ae9b-a91360ace778 | tail -1
+{"state":"TASK_STATE_COMPLETED","parts":["Use get-sum to add 7 and 8.",{"name":"get-sum","args":{"a":"7","b":"8"},"response":null},{"name":"get-sum","args":null,"response":{"error":"tool 'get-sum' not found.\nAvailable tools: read_file, write_file, edit_file, list_files, grep_file, bash, ask_user\n\nPossible causes:\n  1. LLM hallucinated the function name - review agent instruction clarity\n  2. Tool not registered - verify agent.tools list\n  3. Name mismatch - check for typos\n\nSuggested fixes:\n  - Review agent instruction to ensure tool usage is clear\n  - Verify tool is included in agent.tools list\n  - Check for typos in function name","isError":true}},"I couldn't get the sum of 7 and 8 from `get-sum`. The call failed with \"tool 'get-sum' not found,\" and the error lists t"]}
+
+$ kc -n ate-system logs deploy/atenet-egress --since=5m | grep 'mcp/course-tools' | grep -o '^[^	]*\|http.path=[^ ]*\|http.status=[0-9]*' | paste -d' ' - - - | tail -4
+2026-12-24T14:58:00.840707Z http.path=/mcp/course-tools http.status=200
+2026-12-24T14:58:01.986375Z http.path=/mcp/course-tools http.status=200
+2026-12-24T14:58:48.660272Z http.path=/mcp/course-tools http.status=401
+2026-12-24T14:58:48.688208Z http.path=/mcp/course-tools http.status=401
+

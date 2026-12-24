@@ -1,0 +1,34 @@
+2026-12-24 15:53:26 CET
+Part 3: read and compare only. Nothing applied.
+
+$ grep -rn -A2 'oauth2-proxy:' course/platform/apps/templates | grep -E 'oauth2-proxy|enabled'
+course/platform/apps/templates/wave6-kagent-gateway.yaml:93:        oauth2-proxy:
+course/platform/apps/templates/wave6-kagent-gateway.yaml-94-          enabled: true
+
+$ grep -rn 'mode\|trusted-proxy\|userIdClaim' course/platform/apps/templates
+course/platform/apps/templates/wave6-kagent-gateway.yaml:91:        # The controller's own mode stays "insecure" for now: the kagent CLI has no way to send a token
+course/platform/apps/templates/wave6-kagent-gateway.yaml:92:        # (config.server.auth.mode: trusted-proxy is the Day 3 hardening step, not run yet).
+course/platform/apps/templates/wave1-7-observability.yaml:124:          args: sslmode=require
+course/platform/apps/templates/wave1-7-observability.yaml:173:        mode: deployment
+course/platform/apps/templates/wave1-7-observability.yaml:213:              error_mode: ignore
+course/platform/apps/templates/wave1-7-observability.yaml:277:            # mode it offers 7 meta tools and the agent must write Python to call the real ones.
+course/platform/apps/templates/wave1-8-istio.yaml:2:# The Istio Add-on, optional: Istio in ambient mode. Wave 0 the CRDs (base) -> wave 1 the control plane
+course/platform/apps/templates/wave1-8-istio.yaml:104:          view_only_mode: true
+course/platform/apps/templates/wave0-foundations.yaml:24:                istio.io/dataplane-mode: ambient
+
+$ kc -n kagent get cm kagent-controller -o json | jq -c '.data|with_entries(select(.key|test("AUTH|USER_ID")))'; kc -n kagent get deploy kagent-controller -o json | jq -c '[.spec.template.spec.containers[0].args, (.spec.template.spec.containers[0].env//[]|map(select(.name|test("AUTH"))))]'
+{}
+[["--config=/etc/kagent/controller.yaml"],[]]
+
+$ kc -n kagent get networkpolicy kagent-controller-from-platform-only kagent-ui-only-from-oauth2-proxy -o json | jq -c '.items[]|{name:.metadata.name,ingress:.spec.ingress}'
+{"name":"kagent-controller-from-platform-only","ingress":[{"from":[{"podSelector":{}},{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"agentgateway-system"}}},{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"ate-system"}}}]}]}
+{"name":"kagent-ui-only-from-oauth2-proxy","ingress":[{"from":[{"podSelector":{"matchLabels":{"app.kubernetes.io/name":"oauth2-proxy"}}}],"ports":[{"port":8080,"protocol":"TCP"},{"port":15008,"protocol":"TCP"}]}]}
+
+$ kc -n kagent get cm kagent-controller -o json | jq -r '.data["controller.yaml"]' | grep -A2 '  auth:'
+  auth:
+    mode: insecure
+  bindAddress: :8083
+
+$ cd $S/pw && U=alice PW=$(kc -n keycloak get secret platform-realm-secrets -o jsonpath='{.data.REALM_USERS_PASSWORD}' | base64 -d) node shot.js http://kagent.localhost:8080/ $HW/screenshots/kagent-L3.3-sso-alice.png
+final URL: http://kagent.localhost:8080/login | title: kagent
+

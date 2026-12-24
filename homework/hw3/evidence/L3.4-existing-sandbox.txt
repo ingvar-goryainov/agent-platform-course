@@ -1,0 +1,30 @@
+2026-12-24 16:39:16 CET
+Second run of one observation: does attaching a policy to the template change a sandbox that already exists?
+
+$ kc apply -f 20-sandboxtemplate.yaml && sleep 10 && kc -n kagent wait --for=condition=Ready sandboxtemplate/py-tools --timeout=300s
+sandboxtemplate.api.kagent.dev/py-tools configured
+sandboxtemplate.api.kagent.dev/py-tools condition met
+
+$ kag sandbox create py-tools --request-id l34-c --name l34c --ttl 30m
+ID                                    TEMPLATE         STATE                OPERATION               EXPIRES               FAILURE
+01a2a8b5-0f13-7215-bf21-67109ef62a7f  kagent/py-tools  RUNTIME_STATE_READY  RUNTIME_OPERATION_NONE  2026-12-24T16:09:27Z  
+
+$ kag sandbox exec 01a2a8b5-0f13-7215-bf21-67109ef62a7f -- python -c "$(cat probe.py)"
+Process proc-b93a973d7bda811286b54e31 in sandbox 01a2a8b5-0f13-7215-bf21-67109ef62a7f: started (stdout offset 0, stderr offset 0)
+blocked or failed: URLError
+Process proc-b93a973d7bda811286b54e31: PROCESS_STATE_EXITED, exit_code=1
+Error: sandbox process exited with code 1
+exit code: 1
+
+$ kc apply -f 21-sandboxtemplate-with-egress.yaml && sleep 15
+sandboxtemplate.api.kagent.dev/py-tools configured
+
+$ kag sandbox exec 01a2a8b5-0f13-7215-bf21-67109ef62a7f -- python -c "$(cat probe.py)"
+Process proc-76ef2123a74a5d1d0c89c411 in sandbox 01a2a8b5-0f13-7215-bf21-67109ef62a7f: started (stdout offset 0, stderr offset 0)
+pypi status 200
+Process proc-76ef2123a74a5d1d0c89c411: PROCESS_STATE_EXITED, exit_code=0
+
+$ kag sandbox delete 01a2a8b5-0f13-7215-bf21-67109ef62a7f
+ID                                    TEMPLATE         STATE                  OPERATION               EXPIRES               FAILURE
+01a2a8b5-0f13-7215-bf21-67109ef62a7f  kagent/py-tools  RUNTIME_STATE_DELETED  RUNTIME_OPERATION_NONE  2026-12-24T16:09:27Z  
+

@@ -1,0 +1,82 @@
+2026-12-24 15:50:51 CET
+Part 3: the server in the cluster, registered with kagent, one Agent.
+
+$ bash $LABS/L3.2-go-mcp-server/k8s/00-secrets.sh
+secret/course-tools-token created
+secret/course-tools-auth created
+secrets created in kagent (token not printed)
+
+$ kc apply -f $HW/L3.2/10-deployment.yaml
+deployment.apps/course-tools-mcp created
+service/course-tools-mcp created
+
+$ kc -n kagent rollout status deploy/course-tools-mcp --timeout=120s
+Waiting for deployment spec update to be observed...
+Waiting for deployment "course-tools-mcp" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "course-tools-mcp" rollout to finish: 0 of 1 updated replicas are available...
+deployment "course-tools-mcp" successfully rolled out
+
+$ kc -n kagent get pod -l app=course-tools-mcp -o jsonpath='{.items[0].spec.containers[0].image}{"
+"}{.items[0].status.containerStatuses[0].imageID}{"
+"}'
+docker.io/library/course-tools-mcp@sha256:4b0d37b526b088370d35777b3f04a604442bbf756d28e7aa0e5c8d50d642b58b
+docker.io/library/course-tools-mcp@sha256:4b0d37b526b088370d35777b3f04a604442bbf756d28e7aa0e5c8d50d642b58b
+
+$ kc apply -f $LABS/L3.2-go-mcp-server/k8s/20-remotemcpserver.yaml -f $LABS/L3.2-go-mcp-server/k8s/30-agent.yaml
+remotemcpserver.api.kagent.dev/course-tools created
+agenttemplate.api.kagent.dev/tools-demo created
+agent.api.kagent.dev/tools-demo created
+
+$ kc -n kagent wait --for=condition=Accepted remotemcpserver/course-tools --timeout=120s
+remotemcpserver.api.kagent.dev/course-tools condition met
+
+$ kc -n kagent get remotemcpserver course-tools -o jsonpath='{.status.discoveredTools[*].name}{"
+"}'
+echo get-sum purge-cache
+
+$ kc -n kagent wait --for=condition=Ready agent/tools-demo --timeout=240s
+agent.api.kagent.dev/tools-demo condition met
+
+$ kc -n kagent get agent tools-demo
+NAME         READY   AGE
+tools-demo   True    13s
+
+$ kc -n kagent get remotemcpserver course-tools -o jsonpath="{.spec}" | jq .
+{
+  "description": "Day 3 course tools (echo, get-sum, purge-cache) over Streamable HTTP",
+  "headersFrom": [
+    {
+      "name": "Authorization",
+      "valueFrom": {
+        "key": "Authorization",
+        "name": "course-tools-auth",
+        "type": "Secret"
+      }
+    }
+  ],
+  "protocol": "STREAMABLE_HTTP",
+  "terminateOnClose": true,
+  "timeout": "30s",
+  "url": "http://course-tools-mcp.kagent.svc.cluster.local:8080/mcp"
+}
+
+$ T=$(kc -n kagent get secret course-tools-token -o jsonpath="{.data.MCP_AUTH_TOKEN}" | base64 -d); kc -n kagent get remotemcpserver course-tools -o yaml | grep -c "$T"; unset T
+0
+
+$ kc -n kagent get secret course-tools-auth course-tools-token
+NAME                 TYPE     DATA   AGE
+course-tools-auth    Opaque   1      22s
+course-tools-token   Opaque   1      22s
+
+$ kag agent invoke --session 01a2a888-effe-71d1-8791-dc28e893a3b1 --task 'add 2 and 3'
+2 + 3 = 5.
+
+$ kag agent invoke --session 01a2a888-effe-71d1-8791-dc28e893a3b1 --task 'Now purge the reports cache with the purge-cache tool.'
+The sum is 5. I can't purge the reports cache, though. I don't have a `purge-cache` tool. My only tools are `echo`, `get-sum`, and the file and shell tools, and none of them clears a cache.
+
+If you can share the tool's details or make it available, I can try again. Alternatively, if the reports cache is a directory on this filesystem, tell me its path and I can look at it before removing anything.
+
+$ tools/tasks.sh tools-demo 01a2a888-effe-71d1-8791-dc28e893a3b1
+{"state":"TASK_STATE_COMPLETED","parts":["add 2 and 3",{"name":"get-sum","args":{"a":2,"b":3},"response":null},{"name":"get-sum","args":null,"response":{"output":{"sum":5}}},"2 + 3 = 5."]}
+{"state":"TASK_STATE_COMPLETED","parts":["Now purge the reports cache with the purge-cache tool.","The sum is 5. I can't purge the reports cache, though. I don't have a `purge-cache` tool. My only tools are `echo`, `get"]}
+

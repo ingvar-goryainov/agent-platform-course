@@ -1,0 +1,136 @@
+2026-12-24 15:59:16 CET
+Part 2: roles through Git. Two pushes, to the cluster's Gitea only. Throwaway user carol for the removal experiment.
+
+$ tools/push1.sh
+== before: bob's token
+{"iss":"http://keycloak.localhost:8080/realms/platform","aud":"account","sub":"69685c2a-97a0-411c-8531-531f2ce0fca0","azp":"platform-cli","roles":["mcp-user"],"lifetime_s":300}
+== task users -- grant bob mcp-admin; add carol (throwaway)
+task: [users] go run . grant bob mcp-admin
+bob gets mcp-admin
+changed components/keycloak/values.yaml; nothing has reached Keycloak yet: commit and push, or run: realmctl apply
+task: [users] go run . add carol --roles mcp-user --first Carol --last Throwaway
+user carol added
+changed components/keycloak/values.yaml; nothing has reached Keycloak yet: commit and push, or run: realmctl apply
+diff --git a/course/platform/components/keycloak/values.yaml b/course/platform/components/keycloak/values.yaml
+index cb5094c..25f7631 100644
+--- a/course/platform/components/keycloak/values.yaml
++++ b/course/platform/components/keycloak/values.yaml
+@@ -23 +23,2 @@ realmConfig:
+-    - { username: bob, firstName: Bob, lastName: User, roles: [mcp-user] }
++    - { username: bob, firstName: Bob, lastName: User, roles: [mcp-user, mcp-admin] }
++    - { username: carol, firstName: Carol, lastName: Throwaway, roles: [mcp-user] }
+== task users -- status
+task: [users] go run . status
+USER         GIT                          KEYCLOAK (kind-platform)     
+alice        mcp-admin, mcp-user          mcp-admin, mcp-user          in sync
+bob          mcp-admin, mcp-user          mcp-user                     DIFFERENT
+carol        mcp-user                     -                            NOT IN KEYCLOAK YET
+Keycloak and Git differ. A push and a sync of the Application keycloak bring roles in line; users are never deleted.
+== task users -- apply
+task: [users] go run . apply
+pushed the working tree to http://gitea.gitea.svc.cluster.local:3000/platform/platform.git (main)
+waiting for ArgoCD to sync keycloak and for the Job keycloak-realm-config .................................... done after 116 s
+USER         GIT                          KEYCLOAK (kind-platform)     
+alice        mcp-admin, mcp-user          mcp-admin, mcp-user          in sync
+bob          mcp-admin, mcp-user          mcp-admin, mcp-user          in sync
+carol        mcp-user                     mcp-user                     in sync
+Keycloak has what Git says.
+apply took 1015 s
+== old token (issued before the change)
+["mcp-user"]
+tools/list: 
+== new token
+["mcp-user","mcp-admin"]
+tools/list: ["echo","get-sum","purge-cache"]
+== carol signs in
+{"iss":"http://keycloak.localhost:8080/realms/platform","aud":"account","sub":"ca865b0d-989d-4ccc-9ba0-94e0065f6738","azp":"platform-cli","roles":["mcp-user"],"lifetime_s":300}
+
+$ kc -n keycloak logs job/keycloak-realm-config | grep -i 'carol\|bob\|role\|updat\|creat\|ERROR' | tail -8 | cut -c1-200
+
+$ cd $LABS/L3.3-keycloak-authz && ./test.sh
+== no virtual key: expect 401 from the gateway
+   HTTP 401
+== virtual key, no Keycloak token: expect 401 'authentication failed'
+authentication failed   HTTP 401
+
+== bob (roles in the token: mcp-user, mcp-admin)
+   tools/list:  ["echo","get-sum","purge-cache"]
+   get-sum 2+3: {"sum":5}
+   purge-cache: {"purged":"reports"}
+== alice (roles in the token: mcp-user, mcp-admin)
+   tools/list:  ["echo","get-sum","purge-cache"]
+   get-sum 2+3: {"sum":5}
+   purge-cache: {"purged":"reports"}
+
+NOTE on this first run: the Mac went to maintenance sleep from 15:59:57 to 16:14:57 (pmset -g log), with the cluster inside it. So 'apply took 1015 s' is mostly sleep, and the old token had expired before it was tried: its empty tools/list shows expiry, not old roles. The old-against-new comparison is repeated at push 2. caffeinate kept the Mac awake from here on.
+
+$ pmset -g log | grep -E ' (Sleep|DarkWake) ' | grep '2026-12-24 1[56]:' | tail -3 | cut -c1-120
+2026-12-24 15:59:57 +0100 Sleep               	Entering Sleep state due to 'Maintenance Sleep':TCPKeepAlive=active Using
+2026-12-24 15:59:59 +0100 PM Client Acks      	Delays to Sleep notifications: [com.apple.bluetooth.sleep is slow(1578 ms
+2026-12-24 16:14:57 +0100 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to NUB.SPMISw3IRQ nub-spmi0.0x02 rt
+
+$ kc -n keycloak get job keycloak-realm-config -o json | jq -c '{startTime:.status.startTime,completionTime:.status.completionTime,succeeded:.status.succeeded}'
+{"startTime":"2026-12-24T15:16:01Z","completionTime":"2026-12-24T15:16:11Z","succeeded":1}
+
+Experiment 1: take mcp-user from bob by hand. Done with the Admin API (DELETE on role-mappings), the call that the admin console makes; the console itself was not clicked. ArgoCD polls every 180 s.
+
+$ tools/console.sh
+bob: ["mcp-user","mcp-admin"]
+DELETE role mapping mcp-user of bob: HTTP 204
+16:17:17  bob: ["mcp-admin"]  Job 6e10c991  Application Synced/Healthy
+16:18:17  bob: ["mcp-admin"]  Job 6e10c991  Application Synced/Healthy
+16:19:18  bob: ["mcp-admin"]  Job 6e10c991  Application Synced/Healthy
+16:20:19  bob: ["mcp-admin"]  Job 6e10c991  Application Synced/Healthy
+16:21:19  bob: ["mcp-admin"]  Job 6e10c991  Application Synced/Healthy
+new token:
+["mcp-admin"]
+
+Experiment 2 and the revert (push 2). bob has only mcp-admin at this moment, because of experiment 1.
+
+$ tools/push2.sh
+== task users -- revoke bob mcp-admin; remove carol
+task: [users] go run . revoke bob mcp-admin
+bob loses mcp-admin
+changed components/keycloak/values.yaml; nothing has reached Keycloak yet: commit and push, or run: realmctl apply
+task: [users] go run . remove carol
+user carol removed from Git. The user STAYS in Keycloak and can still sign in:
+  the Job does not delete users. Delete or disable the user in Keycloak yourself.
+changed components/keycloak/values.yaml; nothing has reached Keycloak yet: commit and push, or run: realmctl apply
+== task users -- apply
+task: [users] go run . apply
+pushed the working tree to http://gitea.gitea.svc.cluster.local:3000/platform/platform.git (main)
+waiting for ArgoCD to sync keycloak and for the Job keycloak-realm-config ......... done after 31 s
+USER         GIT                          KEYCLOAK (kind-platform)     
+alice        mcp-admin, mcp-user          mcp-admin, mcp-user          in sync
+bob          mcp-user                     mcp-user                     in sync
+carol        (not in Git)                 mcp-user                     STILL IN KEYCLOAK: not in Git, can sign in
+Keycloak and Git differ. A push and a sync of the Application keycloak bring roles in line; users are never deleted.
+apply took 32 s
+== old token of bob, 32 s old (lifetime 300 s)
+["mcp-admin"]
+tools/list: ["echo","purge-cache"]
+== new token of bob
+["mcp-user"]
+tools/list: ["echo","get-sum"]
+== carol, removed from Git: still in Keycloak, still signs in?
+{"username":"carol","enabled":true}
+carol: ["mcp-user"]
+{"iss":"http://keycloak.localhost:8080/realms/platform","aud":"account","sub":"ca865b0d-989d-4ccc-9ba0-94e0065f6738","azp":"platform-cli","roles":["mcp-user"],"lifetime_s":300}
+
+$ tools/kcadm.sh delete carol; tools/kcadm.sh exists carol
+DELETE user carol: HTTP 204
+carol: no such user in the realm
+
+$ tools/gitea-cmp.sh
+Gitea holds exactly the 161 files of the checkout
+
+$ cd $REPO && git diff --stat -- course/ && echo "git diff course/: empty"
+git diff course/: empty
+
+$ cd $REPO/course/platform && task users -- status
+task: [users] go run . status
+USER         GIT                          KEYCLOAK (kind-platform)     
+alice        mcp-admin, mcp-user          mcp-admin, mcp-user          in sync
+bob          mcp-user                     mcp-user                     in sync
+Keycloak has what Git says.
+

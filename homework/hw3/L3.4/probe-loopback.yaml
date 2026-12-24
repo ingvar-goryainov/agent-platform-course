@@ -1,0 +1,19 @@
+# L3.4 known gaps, probe 1. One exact origin on a public DNS name that resolves to 127.0.0.1, on port 15021,
+# where the egress gateway (atenet-egress) itself listens for readiness. No "*" rule. Deleted after the probe.
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata: { name: probe-loopback, namespace: kagent }
+spec:
+  destinations:
+    - origin: http://127.0.0.1.nip.io:15021
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: SandboxTemplate
+metadata: { name: probe-loopback, namespace: kagent }
+spec:
+  workload:
+    image: python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+  substrate:
+    workerPoolRef: { name: kagent-default }
+    snapshotPolicy: { location: s3://ate-snapshots/kagent/ }
+  egressPolicyRefs: [{ name: probe-loopback }]

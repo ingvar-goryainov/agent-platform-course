@@ -1,0 +1,55 @@
+2026-12-24 16:40:15 CET
+Known gaps, probe 1: egress to a name that resolves to loopback.
+
+$ kc -n kagent get workerpool.ate.dev kagent-default -o jsonpath='{.spec.workerImage}{"
+"}'; kc -n ate-system get deploy atenet-egress -o jsonpath='{.spec.template.spec.containers[0].image}{"
+"}'; grep -o '"substrate": *{[^}]*"version": "[^"]*"' $REPO/course/platform/platform-lock.json | grep -o 'version.*'
+ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+cr.agentgateway.dev/agentgateway:v1.7.0@sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b
+version": "1.0.1"
+
+$ kc apply -f $HW/L3.4/probe-loopback.yaml && kc -n kagent wait --for=condition=Ready sandboxtemplate/probe-loopback --timeout=300s
+egresspolicy.api.kagent.dev/probe-loopback created
+sandboxtemplate.api.kagent.dev/probe-loopback created
+sandboxtemplate.api.kagent.dev/probe-loopback condition met
+
+$ kag sandbox create probe-loopback --request-id l34-p1 --name p1 --ttl 15m
+ID                                    TEMPLATE               STATE                OPERATION               EXPIRES               FAILURE
+01a2a8b5-ea6e-71c7-9451-47e1cc809e1c  kagent/probe-loopback  RUNTIME_STATE_READY  RUNTIME_OPERATION_NONE  2026-12-24T15:55:24Z  
+
+$ kag sandbox exec 01a2a8b5-ea6e-71c7-9451-47e1cc809e1c -- python -c "$(cat $HW/L3.4/probe-loopback.py)" http://127.0.0.1.nip.io:15021/healthz/ready
+Process proc-d305e1010498bb8b8985b2f3 in sandbox 01a2a8b5-ea6e-71c7-9451-47e1cc809e1c: started (stdout offset 0, stderr offset 0)
+in the sandbox 127.0.0.1.nip.io -> 127.0.0.1
+no answer: URLError <urlopen error [Errno 111] Connection refused>
+Process proc-d305e1010498bb8b8985b2f3: PROCESS_STATE_EXITED, exit_code=0
+
+Control: a loopback name that the policy does not list.
+
+$ kag sandbox exec 01a2a8b5-ea6e-71c7-9451-47e1cc809e1c -- python -c "$(cat $HW/L3.4/probe-loopback.py)" http://localtest.me:15021/healthz/ready
+Process proc-a65e83b3965e3f02f37c82d2 in sandbox 01a2a8b5-ea6e-71c7-9451-47e1cc809e1c: started (stdout offset 0, stderr offset 0)
+in the sandbox localtest.me does not resolve: [Errno -2] Name or service not known
+no answer: URLError <urlopen error [Errno -2] Name or service not known>
+Process proc-a65e83b3965e3f02f37c82d2: PROCESS_STATE_EXITED, exit_code=0
+
+$ kc -n ate-system logs deploy/atenet-egress --since=3m | grep 'nip.io\|localtest' | grep -o '^[^	]*\|http.host=[^ ]*\|http.status=[0-9]*\|endpoint=[^ ]*\|error="[^"]*"\|reason=[^ ]*' | paste -sd' ' -
+
+That request never left the sandbox: its DNS answered 127.0.0.1, so it connected to its own loopback (nothing in the egress log). Second form: a routable test address (192.0.2.1, TEST-NET-1) with the loopback name in the Host header.
+
+$ kag sandbox exec 01a2a8b5-ea6e-71c7-9451-47e1cc809e1c -- python -c "$(cat $HW/L3.4/probe-host.py)" 192.0.2.1 15021 127.0.0.1.nip.io:15021
+Process proc-8417cd7eac9b5add719fb5d6 in sandbox 01a2a8b5-ea6e-71c7-9451-47e1cc809e1c: started (stdout offset 0, stderr offset 0)
+to 192.0.2.1:15021 Host: 127.0.0.1.nip.io:15021 -> HTTP 503 b'backend not allowed'
+Process proc-8417cd7eac9b5add719fb5d6: PROCESS_STATE_EXITED, exit_code=0
+
+$ kag sandbox exec 01a2a8b5-ea6e-71c7-9451-47e1cc809e1c -- python -c "$(cat $HW/L3.4/probe-host.py)" 192.0.2.1 15021 localtest.me:15021
+Process proc-0a0c25e4794e86632fcf3fa4 in sandbox 01a2a8b5-ea6e-71c7-9451-47e1cc809e1c: started (stdout offset 0, stderr offset 0)
+to 192.0.2.1:15021 Host: localtest.me:15021 -> HTTP 403 b'actor egress policy denied'
+Process proc-0a0c25e4794e86632fcf3fa4: PROCESS_STATE_EXITED, exit_code=0
+
+$ kc -n ate-system logs deploy/atenet-egress --since=3m | grep -E 'nip\.io|localtest|192\.0\.2' | cut -c1-600
+2026-12-24T15:40:38.044372Z	error	request gateway=default/default listener=listener1 route=default/route0 endpoint=127.0.0.1.nip.io:15021 src.addr=10.244.0.60:55126 http.method=GET http.host=127.0.0.1.nip.io http.path=/healthz/ready http.version=HTTP/1.1 http.status=503 protocol=http ate.actor.name=session-01a2a8b5-ea6e-71c7-9451-47e1cc809e1c ate.actor.uid=2c2fac54-76cf-428d-8117-100dacdbc572 ate.atespace=kagent error="dynamic backend resolved to a loopback or link-local address" reason=NoHealthyBackend duration=36ms substrate.connect.authority="192.0.2.1:15021"
+2026-12-24T15:40:39.025218Z	error	request gateway=default/default listener=listener1 route=default/route0 src.addr=10.244.0.60:55126 http.method=GET http.host=localtest.me http.path=/healthz/ready http.version=HTTP/1.1 http.status=403 protocol=http ate.actor.name=session-01a2a8b5-ea6e-71c7-9451-47e1cc809e1c ate.actor.uid=2c2fac54-76cf-428d-8117-100dacdbc572 ate.atespace=kagent error="actor egress policy denied destination" reason=Authorization duration=14ms substrate.connect.authority="192.0.2.1:15021"
+
+$ kag sandbox delete 01a2a8b5-ea6e-71c7-9451-47e1cc809e1c
+ID                                    TEMPLATE               STATE                  OPERATION               EXPIRES               FAILURE
+01a2a8b5-ea6e-71c7-9451-47e1cc809e1c  kagent/probe-loopback  RUNTIME_STATE_DELETED  RUNTIME_OPERATION_NONE  2026-12-24T15:55:24Z  
+

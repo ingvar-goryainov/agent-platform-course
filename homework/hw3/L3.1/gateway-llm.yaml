@@ -1,0 +1,29 @@
+# L3.1 k8s/03-kagent-modelconfig.yaml, changed for the Platform (two changes), plus the Agent of step 7.
+#   - baseUrl ends in /failover/v1: the lab's /v1 reaches the Platform's own models, not the failover backend.
+#   - apiKeySecret: every route of agentgateway-proxy asks for a virtual key.
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata: { name: gateway-llm, namespace: kagent }
+spec:
+  provider: OpenAI
+  model: smart
+  apiKeySecret: agentgateway-virtual-keys
+  apiKeySecretKey: default
+  openAI:
+    baseUrl: http://agentgateway-proxy.agentgateway-system.svc.cluster.local:80/failover/v1
+    apiFormat: chatCompletions
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata: { name: failover-demo, namespace: kagent }
+spec:
+  description: Day 3 agent on the failover backend
+  modelConfig: { name: gateway-llm }
+  systemPrompt: Answer in one short sentence.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata: { name: failover-demo, namespace: kagent }
+spec:
+  template: { ref: { name: failover-demo } }
+  harnessRef: { name: kagent-default }

@@ -1,0 +1,77 @@
+2026-12-24 16:38:21 CET
+Steps 1 to 5. The commands of sandbox-session.sh typed one by one (the script stops to ask for IDs), through bootstrap/kagent-cli.sh.
+
+$ kc apply -f 20-sandboxtemplate.yaml && kc -n kagent wait --for=condition=Ready sandboxtemplate/py-tools --timeout=300s
+sandboxtemplate.api.kagent.dev/py-tools created
+sandboxtemplate.api.kagent.dev/py-tools condition met
+
+$ kag sandbox create py-tools --request-id l34-a --name l34 --ttl 30m
+ID                                    TEMPLATE         STATE                OPERATION               EXPIRES               FAILURE
+01a2a8b4-1558-7407-b11e-d4c7996b5aa4  kagent/py-tools  RUNTIME_STATE_READY  RUNTIME_OPERATION_NONE  2026-12-24T16:08:23Z  
+
+--- no egress policy: expect blocked
+
+$ kag sandbox exec 01a2a8b4-1558-7407-b11e-d4c7996b5aa4 -- python -c "$(cat probe.py)"
+Process proc-695cec400b0f2dc2f1d28473 in sandbox 01a2a8b4-1558-7407-b11e-d4c7996b5aa4: started (stdout offset 0, stderr offset 0)
+blocked or failed: URLError
+Process proc-695cec400b0f2dc2f1d28473: PROCESS_STATE_EXITED, exit_code=1
+Error: sandbox process exited with code 1
+exit code: 1
+
+$ kc apply -f 10-egresspolicy-pypi.yaml -f 21-sandboxtemplate-with-egress.yaml && sleep 5 && kc -n kagent wait --for=condition=Ready sandboxtemplate/py-tools --timeout=300s
+egresspolicy.api.kagent.dev/pypi created
+sandboxtemplate.api.kagent.dev/py-tools configured
+sandboxtemplate.api.kagent.dev/py-tools condition met
+
+$ kag sandbox create py-tools --request-id l34-b --name l34b --ttl 30m
+ID                                    TEMPLATE         STATE                OPERATION               EXPIRES               FAILURE
+01a2a8b4-37cc-7120-a7ed-2c53c18387a7  kagent/py-tools  RUNTIME_STATE_READY  RUNTIME_OPERATION_NONE  2026-12-24T16:08:32Z  
+
+--- new sandbox, template with the policy: expect pypi status 200
+
+$ kag sandbox exec 01a2a8b4-37cc-7120-a7ed-2c53c18387a7 -- python -c "$(cat probe.py)"
+Process proc-8a6fc1009435dc547d18fcdc in sandbox 01a2a8b4-37cc-7120-a7ed-2c53c18387a7: started (stdout offset 0, stderr offset 0)
+pypi status 200
+Process proc-8a6fc1009435dc547d18fcdc: PROCESS_STATE_EXITED, exit_code=0
+
+--- and the first sandbox, which keeps its old revision
+
+$ kag sandbox exec 01a2a8b4-1558-7407-b11e-d4c7996b5aa4 -- python -c "$(cat probe.py)"
+Process proc-37d83cc55be53542bbb21492 in sandbox 01a2a8b4-1558-7407-b11e-d4c7996b5aa4: started (stdout offset 0, stderr offset 0)
+pypi status 200
+Process proc-37d83cc55be53542bbb21492: PROCESS_STATE_EXITED, exit_code=0
+
+$ kag sandbox upload 01a2a8b4-37cc-7120-a7ed-2c53c18387a7 $S/l34.txt /data/workspace/l34.txt && kag sandbox exec 01a2a8b4-37cc-7120-a7ed-2c53c18387a7 -- cat /data/workspace/l34.txt
+Wrote 22 bytes to /data/workspace/l34.txt
+Process proc-5988437fffccd34cd670601d in sandbox 01a2a8b4-37cc-7120-a7ed-2c53c18387a7: started (stdout offset 0, stderr offset 0)
+hello from the laptop
+Process proc-5988437fffccd34cd670601d: PROCESS_STATE_EXITED, exit_code=0
+
+--- step 3
+
+$ kc -n kagent get sandboxtemplate py-tools -o json | jq -c '.status.conditions[]|select(.type=="EgressPoliciesApplied")|{status,reason,message}'
+{"status":"True","reason":"Applied","message":"All requested egress grants are admitted"}
+
+$ kc -n kagent patch sandboxtemplate py-tools --type=merge -p '{"spec":{"egressPolicyRefs":[{"name":"does-not-exist"}]}}' && sleep 10; kc -n kagent get sandboxtemplate py-tools -o json | jq -c '.status.conditions[]|select(.type=="EgressPoliciesApplied")|{status,reason,message}'
+sandboxtemplate.api.kagent.dev/py-tools patched
+{"status":"False","reason":"EgressPolicyNotFound","message":"kagent/does-not-exist: egresspolicies.api.kagent.dev \"does-not-exist\" not found"}
+
+$ kc apply -f 21-sandboxtemplate-with-egress.yaml && sleep 10; kc -n kagent get sandboxtemplate py-tools -o json | jq -c '.status.conditions[]|select(.type=="EgressPoliciesApplied")|{status,reason,message}'
+sandboxtemplate.api.kagent.dev/py-tools configured
+{"status":"True","reason":"Applied","message":"All requested egress grants are admitted"}
+
+$ kag sandbox delete 01a2a8b4-1558-7407-b11e-d4c7996b5aa4; kag sandbox delete 01a2a8b4-37cc-7120-a7ed-2c53c18387a7
+ID                                    TEMPLATE         STATE                  OPERATION               EXPIRES               FAILURE
+01a2a8b4-1558-7407-b11e-d4c7996b5aa4  kagent/py-tools  RUNTIME_STATE_DELETED  RUNTIME_OPERATION_NONE  2026-12-24T16:08:23Z  
+ID                                    TEMPLATE         STATE                  OPERATION               EXPIRES               FAILURE
+01a2a8b4-37cc-7120-a7ed-2c53c18387a7  kagent/py-tools  RUNTIME_STATE_DELETED  RUNTIME_OPERATION_NONE  2026-12-24T16:08:32Z  
+
+--- step 4: egress is chosen on the Agent
+
+$ kc apply -f 30-agent-with-egress.yaml && kc -n kagent wait --for=condition=Ready agent/tools-demo-pypi --timeout=200s
+agent.api.kagent.dev/tools-demo-pypi created
+agent.api.kagent.dev/tools-demo-pypi condition met
+
+$ kc -n kagent get agent tools-demo-pypi -o json | jq -c '{egressPolicyRefs:.spec.egressPolicyRefs, conditions:[.status.conditions[]|select(.type=="EgressPoliciesApplied")|{status,reason,message}]}'
+{"egressPolicyRefs":[{"name":"pypi"}],"conditions":[{"status":"True","reason":"Applied","message":"All requested egress grants are admitted"}]}
+
