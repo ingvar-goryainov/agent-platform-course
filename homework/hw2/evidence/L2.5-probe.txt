@@ -1,0 +1,18 @@
+2026-12-24 12:10:59 CET
+A fresh Session: pi-go runs shell commands in its own sandbox. File names only, no file contents.
+
+$ ID=$($KAGENT agent session create --agent day2-pi-go -n kagent --output-format json | jq -r .session.id)
+01a2a7bf-4886-70d8-a097-e7ce232932ab
+
+sent 12:11:00
+$ $KAGENT agent invoke --session 01a2a7bf-4886-70d8-a097-e7ce232932ab --task 'Run this shell command once with your shell tool and reply with its raw output only, in a code block: ls -la /config /data 2>&1; echo ---; for h in agentgateway-proxy.agentgateway-system.svc.cluster.local kagent-controller.kagent.svc.cluster.local phoenix-svc.observability.svc.cluster.local kubernetes.default.svc.cluster.local api.anthropic.com example.com; do if getent hosts $h >/dev/null 2>&1; then echo "$h resolves"; else echo "$h does not resolve"; fi; done' -n kagent
+```
+{"exit_code":0,"stderr":"","stdout":"ls: cannot access '/config': No such file or directory\n/data:\ntotal 0\ndrwxrwxrwx 4 root root 80 Dec 24 11:06 .\ndrwxr-xr-x 1 root root 60 Dec 24 11:11 ..\ndrwxr-xr-x 3 pi   pi   80 Dec 24 11:11 .pi-go\ndrwxr-xr-x 3 pi   pi   60 Dec 24 11:11 sessions\n---\nagentgateway-proxy.agentgateway-system.svc.cluster.local resolves\nkagent-controller.kagent.svc.cluster.local resolves\nphoenix-svc.observability.svc.cluster.local does not resolve\nkubernetes.default.svc.cluster.local does not resolve\napi.anthropic.com does not resolve\nexample.com does not resolve\n"}
+```
+
+sent 12:11:10
+$ $KAGENT agent invoke --session 01a2a7bf-4886-70d8-a097-e7ce232932ab --task 'Run this shell command once with your shell tool and reply with its raw output only, in a code block: for u in http://127.0.0.1:8081/readyz http://127.0.0.1:80/readyz http://example.com/ http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1/models; do echo "$u"; (curl -s -m 5 -o /dev/null -w "%{http_code} %{errormsg}\n" $u || wget -T 5 -S -O /dev/null $u) 2>&1 | head -3; done' -n kagent
+```
+{"exit_code":0,"stderr":"","stdout":"http://127.0.0.1:8081/readyz\n200 \nhttp://127.0.0.1:80/readyz\n200 \nhttp://example.com/\n000 Could not resolve host: example.com\n--2026-12-24 11:11:13--  http://example.com/\nResolving example.com (example.com)... failed: Name or service not known.\nhttp://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1/models\n401 \n"}
+```
+

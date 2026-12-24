@@ -1,0 +1,54 @@
+2026-12-24 12:06:43 CET
+port-forward to agentgateway-proxy on localhost:18080; CLASSIFIER=llm, OPENAI_BASE_URL and MODEL_NAME set as in the lab
+MODEL_NAME=claude-haiku-5-5
+
+--- without a virtual key
+$ printf 'the app crashed\n' | go run . console
+
+
+User -> 
+Agent -> 
+AGENT_ERROR: openai: call failed: OpenAI API error: 401 Unauthorized
+
+User -> 
+EOF detected, exiting...
+
+--- with the virtual key "default" from the Secret agentgateway-virtual-keys (only in the environment of this process)
+$ printf 'refund for invoice 42\nyes\n' | go run . console
+
+
+User -> 
+Agent -> REFUND
+Agent -> Approve refund? (policy: refunds under 100 EUR need no manager (request: refund for invoice 42) | history: customer has 0 refunds in 90 days (request: refund for invoice 42)) Answer yes or no.
+User -> 
+Agent -> refund issued
+User -> 
+EOF detected, exiting...
+
+$ printf 'refund for invoice 43\nno\n' | go run . console
+
+
+User -> 
+Agent -> REFUND
+Agent -> Approve refund? (policy: refunds under 100 EUR need no manager (request: refund for invoice 43) | history: customer has 0 refunds in 90 days (request: refund for invoice 43)) Answer yes or no.
+User -> 
+Agent -> refund declined
+User -> 
+EOF detected, exiting...
+
+$ printf 'the app crashed\n' | go run . console
+
+
+User -> 
+Agent -> BUG
+User -> 
+EOF detected, exiting...
+
+$ printf 'what are your opening hours?\n' | go run . console
+
+
+User -> 
+Agent -> OTHER
+User -> 
+EOF detected, exiting...
+

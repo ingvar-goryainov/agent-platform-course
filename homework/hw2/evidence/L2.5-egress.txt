@@ -1,0 +1,31 @@
+2026-12-24 12:15:46 CET
+Egress of the L2.5 chat Session (01a2a7bb-3a0f-744d-b805-06d1f78dff65), from the log of atenet-egress
+
+$ kubectl logs -n ate-system deploy/atenet-egress | grep <session> | (time, host, path, HTTP and gRPC status), counted
+   2 agentgateway-proxy.agentgateway-system.svc.cluster.local:80 /v1/chat/completions http=200 
+   2 kagent-controller.kagent.svc.cluster.local:8083 /kagent.runtime.v1.TaskStoreService/CreateTask http=200  grpc.status=0
+   2 kagent-controller.kagent.svc.cluster.local:8083 /kagent.runtime.v1.TaskStoreService/GetTask http=200  grpc.status=0
+   2 kagent-controller.kagent.svc.cluster.local:8083 /kagent.runtime.v1.TaskStoreService/SettleTask http=200  grpc.status=0
+   9 kagent-controller.kagent.svc.cluster.local:8083 /kagent.runtime.v1.TaskStoreService/UpdateTask http=200  grpc.status=0
+
+GetBootstrapConfig calls per Agent, same log (Actor names of golden Actors are UUIDs)
+$ kubectl logs -n ate-system deploy/atenet-egress | grep GetBootstrapConfig
+2026-12-24T10:57:04.531726Z http=200 actor=cc8298bf-27a8-4540-89df-ef1373575026
+2026-12-24T11:02:41.806745Z http=200 actor=c18dbb5a-bc7e-4edb-bb93-de5e979c4b1c
+2026-12-24T11:02:41.826164Z http=200 actor=4e5dca73-6001-40ea-93ea-e2c9df1f4842
+2026-12-24T11:03:00.891359Z http=200 actor=bd0bb347-6a9e-459b-851c-72c8097a3cf5
+2026-12-24T11:03:00.893510Z http=200 actor=2467cea3-64b9-43b5-8d76-e1cf6a86e338
+2026-12-24T11:03:20.888607Z http=200 actor=c07c2fd7-0f14-4ed0-8be2-3d6023720668
+2026-12-24T11:03:20.888841Z http=200 actor=753e2396-ecae-4a1a-aaa4-c051b6e354ab
+2026-12-24T11:05:06.880766Z http=200 actor=31528f9e-9967-44fb-aef2-6c10e126b4b8
+
+Golden Actor of each lab Agent
+$ kubectl ate get actor-templates -a kagent
+ATESPACE   NAME                          GOLDEN TAG                             ERROR   AGE
+kagent     adk-go-byo-fbffa8ebb43b       31528f9e-9967-44fb-aef2-6c10e126b4b8           10m
+kagent     assistant-579c102e06b9        cc8298bf-27a8-4540-89df-ef1373575026           19m
+kagent     day2-pi-go-288e7c9bf71d       f4a4e380-9e19-4488-a175-c2377dbcaae4           10m
+kagent     support-a-3a41deef3b38        4e5dca73-6001-40ea-93ea-e2c9df1f4842           13m
+kagent     support-a-5d8c85a6e55d        753e2396-ecae-4a1a-aaa4-c051b6e354ab           12m
+kagent     support-a-a2d6fc9ba627        bd0bb347-6a9e-459b-851c-72c8097a3cf5           13m
+kagent     support-b-b3948fe755b5        c07c2fd7-0f14-4ed0-8be2-3d6023720668           12m

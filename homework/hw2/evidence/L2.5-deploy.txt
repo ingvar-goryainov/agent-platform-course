@@ -1,0 +1,64 @@
+2026-12-24 12:05:43 CET
+load average: { 8.90 7.59 8.08 }
+
+$ kubectl get modelconfig default-model-config -n kagent -o jsonpath='{.spec.model}{"\n"}'
+claude-haiku-5-5
+
+$ sed 's|REPLACE_MODEL|claude-haiku-5-5|' harness-pi-go.yaml | kubectl apply -f -
+harness.api.kagent.dev/day2-pi-go created
+egresspolicy.api.kagent.dev/day2-pi-go-egress created
+agent.api.kagent.dev/day2-pi-go created
+
+$ kubectl wait --for=condition=Ready agent/day2-pi-go -n kagent --timeout=420s
+agent.api.kagent.dev/day2-pi-go condition met
+
+Ready 50 s after the apply
+
+$ kubectl get agent day2-pi-go -n kagent -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.message}{"\n"}{end}workloadImage={.status.workloadImage}{"\n"}'
+Accepted=True Agent explicitly selects its template and harness
+EgressPoliciesApplied=True All requested egress grants are admitted
+ResolvedRefs=True All runtime references resolved
+Compatible=True Resolved configuration is compatible with the Harness
+Ready=True ActorTemplate golden snapshot is ready
+workloadImage=ghcr.io/dimetron/pi-go-kagent@sha256:54e85ebaa6a7fd2a63e40be2c77f3f5434e602c15f834fd2c33b6884ca0bf5e0
+
+$ kubectl get egresspolicy day2-pi-go-egress -n kagent -o yaml | sed -n "/^spec:/,\$p"
+spec:
+  destinations:
+  - origin: http://agentgateway-proxy.agentgateway-system.svc.cluster.local
+  - origin: http://kagent-controller.kagent.svc.cluster.local:8083
+
+--- secrets audit
+$ kubectl get harness day2-pi-go -n kagent -o yaml
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"api.kagent.dev/v1alpha3","kind":"Harness","metadata":{"annotations":{},"name":"day2-pi-go","namespace":"kagent"},"spec":{"byo":{},"env":[{"name":"KAGENT_TASK_STORE_ADDRESS","value":"http://kagent-controller.kagent.svc.cluster.local:8083"},{"name":"PI_MODEL","value":"openai/claude-haiku-5-5"},{"name":"PI_BASE_URL","value":"http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1"}],"substrate":{"snapshotPolicy":{"location":"s3://ate-snapshots/day2-pi-go/"},"workerPoolRef":{"name":"kagent-default"}},"workload":{"command":["pi","a2a"],"image":"ghcr.io/dimetron/pi-go-kagent@sha256:54e85ebaa6a7fd2a63e40be2c77f3f5434e602c15f834fd2c33b6884ca0bf5e0"}}}
+  creationTimestamp: "2026-12-24T11:05:44Z"
+  generation: 1
+  name: day2-pi-go
+  namespace: kagent
+  resourceVersion: "52560"
+  uid: 41c32fb0-7d64-4541-a884-2cd9f7a8fb40
+spec:
+  byo: {}
+  env:
+  - name: KAGENT_TASK_STORE_ADDRESS
+    value: http://kagent-controller.kagent.svc.cluster.local:8083
+  - name: PI_MODEL
+    value: openai/claude-haiku-5-5
+  - name: PI_BASE_URL
+    value: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1
+  substrate:
+    snapshotPolicy:
+      location: s3://ate-snapshots/day2-pi-go/
+    workerPoolRef:
+      name: kagent-default
+  workload:
+    command:
+    - pi
+    - a2a
+    image: ghcr.io/dimetron/pi-go-kagent@sha256:54e85ebaa6a7fd2a63e40be2c77f3f5434e602c15f834fd2c33b6884ca0bf5e0
+

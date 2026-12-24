@@ -1,0 +1,106 @@
+Phoenix project kagent, source http://phoenix.localhost:8080/v1/projects/kagent/spans (times are UTC)
+
+L2.1, managed Harness. Session 01a2a7b2-9de5-721c-96c1-3dfc31ceb2db: one trace holds the Session id
+  10:57:14.096  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=44efbcc0 span=660f314fc406d79b parent=-
+  10:57:14.151  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=44efbcc0 span=51a50b92b975840d parent=660f314fc406d79b
+  10:57:14.788  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=44efbcc0 span=bacf97d25c1353b5 parent=f6e7092dd420729a
+  10:57:14.791  a2a.request  [UNKNOWN]  trace=44efbcc0 span=79ed5167ca59f27d parent=bacf97d25c1353b5
+  10:57:14.923  invoke_agent assistant  [AGENT]  trace=44efbcc0 span=97e85642d3883b4e parent=79ed5167ca59f27d
+  10:57:14.924  generate_content claude-haiku-5-5  [LLM]  trace=44efbcc0 span=fa64ff9b69bb04ae parent=97e85642d3883b4e
+  10:57:14.934  HTTP POST  [UNKNOWN]  trace=44efbcc0 span=5906788ba6ae2c8d parent=fa64ff9b69bb04ae
+  10:57:15.108  POST /v1/chat/completions  [LLM]  trace=44efbcc0 span=3f6a0843fdaa31f7 parent=039ba53ea59eb8e8
+                client=10.244.0.49 (atenet-egress) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=200
+  10:57:15.140  POST api.anthropic.com:443  [UNKNOWN]  trace=44efbcc0 span=97f17f27cbaf8500 parent=3f6a0843fdaa31f7
+                status=200
+
+L2.3, byo adk-go-byo. Everything between 11:05:09 and 11:05:27: three turns, then the tool and the guard
+  11:05:09.901  kagent.api.v1.SessionService/CreateSession  [UNKNOWN]  trace=c3e13ded span=34c80f20ada71de4 parent=-
+  11:05:10.596  kagent.api.v1.SessionService/GetSession  [UNKNOWN]  trace=5e94aeb8 span=9d0e479af8f02874 parent=-
+  11:05:10.605  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=df080294 span=d3a8a74b50ff6770 parent=-
+  11:05:10.645  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=df080294 span=1518fb3d988a0779 parent=d3a8a74b50ff6770
+  11:05:11.545  POST /v1/chat/completions  [LLM]  trace=ea610b49 span=e1bf8e9ab38509da parent=-
+                client=10.244.0.49 (atenet-egress) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=200
+  11:05:11.561  POST api.anthropic.com:443  [UNKNOWN]  trace=ea610b49 span=fb57d4838f73c797 parent=e1bf8e9ab38509da
+                status=200
+  11:05:13.163  kagent.api.v1.SessionService/GetSession  [UNKNOWN]  trace=85f59418 span=37672f7f2b60749d parent=-
+  11:05:13.167  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=314462d0 span=54973451bd2b3de7 parent=-
+  11:05:13.193  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=314462d0 span=7062ce5aaabb3e9e parent=54973451bd2b3de7
+  11:05:13.686  POST /v1/chat/completions  [LLM]  trace=b0064100 span=42b8ca88ab1f8d03 parent=-
+                client=10.244.0.49 (atenet-egress) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=200
+  11:05:13.690  POST api.anthropic.com:443  [UNKNOWN]  trace=b0064100 span=7c5174b8764de052 parent=42b8ca88ab1f8d03
+                status=200
+  11:05:15.731  kagent.api.v1.SessionService/GetSession  [UNKNOWN]  trace=84dda0e5 span=80622491d8b331cc parent=-
+  11:05:15.736  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=1240a1b5 span=d73bd8520334b226 parent=-
+  11:05:15.774  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=1240a1b5 span=e3ea19bcce9fa01b parent=d73bd8520334b226
+  11:05:16.838  POST /v1/chat/completions  [LLM]  trace=1e9678c4 span=3e61526e1536d16a parent=-
+                client=10.244.0.49 (atenet-egress) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=200
+  11:05:16.846  POST api.anthropic.com:443  [UNKNOWN]  trace=1e9678c4 span=9c3f682100ad4e97 parent=3e61526e1536d16a
+                status=200
+  11:05:18.462  kagent.api.v1.SessionService/CreateSession  [UNKNOWN]  trace=5faf639c span=00ee857859104933 parent=-
+  11:05:19.157  kagent.api.v1.SessionService/GetSession  [UNKNOWN]  trace=f8f59fb9 span=0b3f8b0aa431fb9a parent=-
+  11:05:19.161  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=6ff35e44 span=fdbccb183c1ae377 parent=-
+  11:05:19.186  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=6ff35e44 span=a98762e1a8d7d93d parent=fdbccb183c1ae377
+  11:05:20.251  POST /v1/chat/completions  [LLM]  trace=c55ac4a5 span=4aa4f0e5ee9d799c parent=-
+                client=10.244.0.49 (atenet-egress) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=200
+  11:05:20.253  POST api.anthropic.com:443  [UNKNOWN]  trace=c55ac4a5 span=426e603f27b5ddca parent=4aa4f0e5ee9d799c
+                status=200
+  11:05:21.066  POST /v1/chat/completions  [LLM]  trace=0b6683ee span=fab28a481a2123f3 parent=-
+                client=10.244.0.49 (atenet-egress) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=200
+  11:05:21.066  POST api.anthropic.com:443  [UNKNOWN]  trace=0b6683ee span=d0f31c99c7435460 parent=fab28a481a2123f3
+                status=200
+  11:05:22.883  kagent.api.v1.SessionService/GetSession  [UNKNOWN]  trace=06794d78 span=e3b37ea0a8f22922 parent=-
+  11:05:22.886  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=7d08a56e span=7ca38915094a72b9 parent=-
+  11:05:22.940  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=7d08a56e span=cf7097a071aa56e8 parent=7ca38915094a72b9
+  11:05:23.691  POST /v1/chat/completions  [LLM]  trace=e5931314 span=e5726a3200ed205d parent=-
+                client=10.244.0.49 (atenet-egress) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=200
+  11:05:23.697  POST api.anthropic.com:443  [UNKNOWN]  trace=e5931314 span=e5e7aedf11389394 parent=e5726a3200ed205d
+                status=200
+  11:05:24.553  POST /v1/chat/completions  [LLM]  trace=cf0b84da span=620967f8f3b4ed65 parent=-
+                client=10.244.0.49 (atenet-egress) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=200
+  11:05:24.554  POST api.anthropic.com:443  [UNKNOWN]  trace=cf0b84da span=929d95ad78875d1c parent=620967f8f3b4ed65
+                status=200
+  spans of an agent runtime (a2a.request, invoke_agent, generate_content, execute_tool): 0
+
+L2.5, byo day2-pi-go. Everything between 11:06:34 and 11:06:43: two turns
+  11:06:34.893  kagent.api.v1.SessionService/CreateSession  [UNKNOWN]  trace=163b4c87 span=c40ee40bb9bcadc3 parent=-
+  11:06:35.619  kagent.api.v1.SessionService/GetSession  [UNKNOWN]  trace=36b10d61 span=09ce4b6bc6f97040 parent=-
+  11:06:35.624  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=ad36493c span=00ee937381ac6b8a parent=-
+  11:06:35.658  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=ad36493c span=18890f7b1de45af3 parent=00ee937381ac6b8a
+  11:06:36.786  POST /v1/chat/completions  [LLM]  trace=474c5fba span=f9fd1b55a714080e parent=-
+                client=10.244.0.49 (atenet-egress) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=200
+  11:06:36.868  POST api.anthropic.com:443  [UNKNOWN]  trace=474c5fba span=031d92b01d9e93c9 parent=f9fd1b55a714080e
+                status=200
+  11:06:39.875  kagent.api.v1.SessionService/GetSession  [UNKNOWN]  trace=c0d59771 span=b6225cf267ae17ba parent=-
+  11:06:39.899  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=3b2a4547 span=a9f8040b3cb1725c parent=-
+  11:06:39.947  lf.a2a.v1.A2AService/SendMessage  [UNKNOWN]  trace=3b2a4547 span=68aa315ad68d3da1 parent=a9f8040b3cb1725c
+  11:06:41.421  POST /v1/chat/completions  [LLM]  trace=133acb2f span=54256ae0eea3cef0 parent=-
+                client=10.244.0.49 (atenet-egress) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=200
+  11:06:41.459  POST api.anthropic.com:443  [UNKNOWN]  trace=133acb2f span=37340bf667945889 parent=54256ae0eea3cef0
+                status=200
+  11:06:43.803  POST /v1/chat/completions  [LLM]  trace=517f519b span=b622cd6db0384b68 parent=-
+                client=10.244.0.31 (the Phoenix pod: its own evaluators, not a lab Agent) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=400
+  11:06:43.818  POST /v1/chat/completions  [LLM]  trace=86e33ff2 span=12fdbed254605370 parent=-
+                client=10.244.0.31 (the Phoenix pod: its own evaluators, not a lab Agent) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=400
+  11:06:43.833  POST api.anthropic.com:443  [UNKNOWN]  trace=517f519b span=79407d5d4d718c4d parent=b622cd6db0384b68
+                status=400
+  11:06:43.834  POST api.anthropic.com:443  [UNKNOWN]  trace=86e33ff2 span=d3173477864966a2 parent=12fdbed254605370
+                status=400
+  11:06:43.834  POST /v1/chat/completions  [LLM]  trace=99732c9e span=15b64f1610cbf48d parent=-
+                client=10.244.0.31 (the Phoenix pod: its own evaluators, not a lab Agent) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=400
+  11:06:43.835  POST /v1/chat/completions  [LLM]  trace=cd68b52f span=1dc9a4035f2d13af parent=-
+                client=10.244.0.31 (the Phoenix pod: its own evaluators, not a lab Agent) gateway=agentgateway-system/agentgateway-proxy listener=llm route=internal/llm:request model=claude-haiku-5-5 status_code=400
+  11:06:43.836  POST api.anthropic.com:443  [UNKNOWN]  trace=99732c9e span=0bcf93c81a07d800 parent=15b64f1610cbf48d
+                status=400
+  11:06:43.855  POST api.anthropic.com:443  [UNKNOWN]  trace=cd68b52f span=056cbe5054e98f54 parent=1dc9a4035f2d13af
+                status=400
+  spans of an agent runtime (a2a.request, invoke_agent, generate_content, execute_tool): 0
+
+Calls of kagent.runtime.v1.BootstrapService/GetBootstrapConfig in the whole period
+  10:57:04.482  trace=63054e9a
+  11:02:41.763  trace=fb096103
+  11:02:41.766  trace=6a44b47c
+  11:03:00.880  trace=c525dacc
+  11:03:00.881  trace=ec6a105f
+  11:03:20.865  trace=1ea98aaf
+  11:03:20.868  trace=e84e79e5
+  11:05:06.864  trace=7a2b913c

@@ -1,0 +1,29 @@
+2026-12-24 11:55:45 CET
+Each mistake made by hand in its own throwaway copy of main.go; < is the lab, > is the change
+
+--- two unconditional edges into a non-join node: gather becomes a function node
+< gather := workflow.NewJoinNode("gather")
+> gather := workflow.NewFunctionNode("gather", func(_ agent.Context, in any) (map[string]any, error) { return map[string]any{"in": in}, nil }, workflow.NodeConfig{})
+$ printf "" | go run . console 2>&1 | grep "workflow agent:"
+2026/12/24 11:55:43 workflow agent: non-JoinNode fan-in is not yet supported: node "gather" has 2 unconditional incoming edges; use a JoinNode to converge branches
+exit code: 1
+
+--- an unconditional edge approve -> prepare
+> []workflow.Edge{{From: appr, To: prep}},
+$ printf "" | go run . console 2>&1 | grep "workflow agent:"
+2026/12/24 11:55:42 workflow agent: unconditional cycle detected: "prepare"
+exit code: 1
+
+--- the LLM classifier in ModeTask
+< Mode:        llmagent.ModeSingleTurn,
+> Mode:        llmagent.ModeTask,
+$ printf "" | CLASSIFIER=llm OPENAI_API_KEY=none go run . console 2>&1 | grep "workflow agent:"
+2026/12/24 11:55:44 workflow agent: Agent "classify" has mode='task' and cannot be used as a workflow graph node. Use a chat coordinator with task sub-agents, or dispatch dynamically via RunNode from a function node
+exit code: 1
+
+--- a node that START does not reach
+> []workflow.Edge{{From: workflow.NewFunctionNode("orphan", handleBug, workflow.NodeConfig{}), To: oth}},
+$ printf "" | go run . console 2>&1 | grep "workflow agent:"
+2026/12/24 11:55:45 workflow agent: nodes not reachable from start node: "orphan"
+exit code: 1
+

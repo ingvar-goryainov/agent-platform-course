@@ -1,0 +1,46 @@
+2026-12-24 12:02:43 CET
+load average: { 4.76 6.54 7.91 }
+
+$ ./pin-revisions.sh
+== before the edit (template marker [v1])
+support-a latestSuccessfulRevision: 3a41deef3b385a9872d65aed525db4556bd45317dd71aa76502c49c59ae3ef78
+support-b latestSuccessfulRevision: b0fe070233a3c61648202639d40ded42259c0e30c40ec8a76afe6273ffb189a4
+session S1 (01a2a7b7-b9b9-7aae-aaa7-4af9efc0b98f) preparedRevision: 3a41deef3b385a9872d65aed525db4556bd45317dd71aa76502c49c59ae3ef78
+== edit the shared AgentTemplate (prompt marker [v1] -> [v2])
+== wait for a new revision on BOTH Agents (a golden snapshot each; up to 300s)
+support-a latestSuccessfulRevision: a2d6fc9ba6274afd829ef97a3158958f53415b9846cce7081fbab4341fd74f10
+support-b latestSuccessfulRevision: 5f041014ed662e8dde431d6609bee462e8fc86c72fced70e0ece439a7f5bbfd1
+== S1 is still pinned; a new session S2 gets the new revision
+S1 (01a2a7b7-b9b9-7aae-aaa7-4af9efc0b98f) preparedRevision: 3a41deef3b385a9872d65aed525db4556bd45317dd71aa76502c49c59ae3ef78
+S2 (01a2a7b8-0324-74b9-b79d-753869bfdee6) preparedRevision: a2d6fc9ba6274afd829ef97a3158958f53415b9846cce7081fbab4341fd74f10
+RESULT: pinned. S1 kept its revision, S2 got the new one.
+Now ask both: ~/agent-platform-course/course/platform/bootstrap/kagent-cli.sh agent invoke --session <ID> --task 'say hi' -n kagent   (expect [v1] on S1, [v2] on S2)
+Both Sessions keep their revisions after the marker is put back; a third Session would get a third revision.
+template marker put back to [v1]
+
+S1=01a2a7b7-b9b9-7aae-aaa7-4af9efc0b98f
+$ $KAGENT agent invoke --session 01a2a7b7-b9b9-7aae-aaa7-4af9efc0b98f --task 'say hi' -n kagent
+Hi there! How can I help you today? [v1]
+
+S2=01a2a7b8-0324-74b9-b79d-753869bfdee6
+$ $KAGENT agent invoke --session 01a2a7b8-0324-74b9-b79d-753869bfdee6 --task 'say hi' -n kagent
+Hi there! How can I help you today? [v2]
+
+--- second run: the same [v2] content gives the same revision id
+$ ./pin-revisions.sh
+== before the edit (template marker [v1])
+support-a latestSuccessfulRevision: 5d8c85a6e55d72c9f8471c0070452615cf388732888747497bf6e7053a8b916a
+support-b latestSuccessfulRevision: b3948fe755b5ac23c73075dc39ad8eff49e9c75c505fb3b6d5a8978ab02ff63f
+session S1 (01a2a7b8-5019-7df5-8455-08ce770b6273) preparedRevision: 5d8c85a6e55d72c9f8471c0070452615cf388732888747497bf6e7053a8b916a
+== edit the shared AgentTemplate (prompt marker [v1] -> [v2])
+== wait for a new revision on BOTH Agents (a golden snapshot each; up to 300s)
+support-a latestSuccessfulRevision: a2d6fc9ba6274afd829ef97a3158958f53415b9846cce7081fbab4341fd74f10
+support-b latestSuccessfulRevision: 5f041014ed662e8dde431d6609bee462e8fc86c72fced70e0ece439a7f5bbfd1
+== S1 is still pinned; a new session S2 gets the new revision
+S1 (01a2a7b8-5019-7df5-8455-08ce770b6273) preparedRevision: 5d8c85a6e55d72c9f8471c0070452615cf388732888747497bf6e7053a8b916a
+S2 (01a2a7b8-5879-7330-96fa-b20806c91990) preparedRevision: a2d6fc9ba6274afd829ef97a3158958f53415b9846cce7081fbab4341fd74f10
+RESULT: pinned. S1 kept its revision, S2 got the new one.
+Now ask both: ~/agent-platform-course/course/platform/bootstrap/kagent-cli.sh agent invoke --session <ID> --task 'say hi' -n kagent   (expect [v1] on S1, [v2] on S2)
+Both Sessions keep their revisions after the marker is put back; a third Session would get a third revision.
+template marker put back to [v1]
+

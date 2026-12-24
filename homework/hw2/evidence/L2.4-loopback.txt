@@ -1,0 +1,72 @@
+2026-12-24 11:55:52 CET
+homework/hw2/L2.4-workflow-loopback
+
+$ go mod tidy
+
+$ go vet ./...
+
+$ go test -count=1 -v ./...
+=== RUN   TestRetryLoopsBackToPrepare
+--- PASS: TestRetryLoopsBackToPrepare (0.00s)
+=== RUN   TestRetryTwiceThenNo
+--- PASS: TestRetryTwiceThenNo (0.00s)
+=== RUN   TestWithoutRetryThereIsNoLoop
+--- PASS: TestWithoutRetryThereIsNoLoop (0.00s)
+=== RUN   TestSecondRequestAfterARetry
+--- PASS: TestSecondRequestAfterARetry (0.00s)
+=== RUN   TestBackEdgeWithoutRouteIsRejected
+--- PASS: TestBackEdgeWithoutRouteIsRejected (0.00s)
+=== RUN   TestLabGraphIsValid
+--- PASS: TestLabGraphIsValid (0.00s)
+=== RUN   TestFanInWithoutJoinIsRejected
+--- PASS: TestFanInWithoutJoinIsRejected (0.00s)
+=== RUN   TestUnconditionalLoopIsRejected
+--- PASS: TestUnconditionalLoopIsRejected (0.00s)
+=== RUN   TestTaskModeNodeIsRejected
+--- PASS: TestTaskModeNodeIsRejected (0.00s)
+=== RUN   TestUnreachableNodeIsRejected
+--- PASS: TestUnreachableNodeIsRejected (0.00s)
+=== RUN   TestLLMGraphIsValid
+--- PASS: TestLLMGraphIsValid (0.00s)
+=== RUN   TestLLMClassifierDrivesTheRoute
+--- PASS: TestLLMClassifierDrivesTheRoute (0.00s)
+=== RUN   TestLLMClassifierRefundBranch
+--- PASS: TestLLMClassifierRefundBranch (0.00s)
+=== RUN   TestLLMClassifierOffScriptFallsToOther
+--- PASS: TestLLMClassifierOffScriptFallsToOther (0.00s)
+=== RUN   TestNormalizeKey
+--- PASS: TestNormalizeKey (0.00s)
+PASS
+ok  	example.invalid/day2-workflow	0.574s
+
+$ printf 'refund for invoice 42\nretry\nyes\n' | go run . console
+
+
+User -> 
+Agent -> 
+Agent -> Approve refund? (policy: refunds under 100 EUR need no manager (request: refund for invoice 42) | history: customer has 0 refunds in 90 days (request: refund for invoice 42)) Answer yes, no or retry.
+User -> 
+Agent -> 
+Agent -> Approve refund? (policy: refunds under 100 EUR need no manager (request: refund for invoice 42) | history: customer has 0 refunds in 90 days (request: refund for invoice 42)) Answer yes, no or retry.
+User -> 
+Agent -> refund issued
+User -> 
+EOF detected, exiting...
+
+$ printf 'refund for invoice 42\nretry\nretry\nno\n' | go run . console
+
+
+User -> 
+Agent -> 
+Agent -> Approve refund? (policy: refunds under 100 EUR need no manager (request: refund for invoice 42) | history: customer has 0 refunds in 90 days (request: refund for invoice 42)) Answer yes, no or retry.
+User -> 
+Agent -> 
+Agent -> Approve refund? (policy: refunds under 100 EUR need no manager (request: refund for invoice 42) | history: customer has 0 refunds in 90 days (request: refund for invoice 42)) Answer yes, no or retry.
+User -> 
+Agent -> 
+Agent -> Approve refund? (policy: refunds under 100 EUR need no manager (request: refund for invoice 42) | history: customer has 0 refunds in 90 days (request: refund for invoice 42)) Answer yes, no or retry.
+User -> 
+Agent -> refund declined
+User -> 
+EOF detected, exiting...
+

@@ -1,0 +1,19 @@
+2026-12-24 12:06:34 CET
+load average: { 10.38 8.04 8.21 }
+
+$ ID=$($KAGENT agent session create --agent day2-pi-go -n kagent --output-format json | jq -r .session.id)
+01a2a7bb-3a0f-744d-b805-06d1f78dff65
+
+sent 12:06:35
+$ $KAGENT agent invoke --session 01a2a7bb-3a0f-744d-b805-06d1f78dff65 --task 'Remember the word pelican. Reply with OK.' -n kagent
+OK
+
+seen as suspended 0 s after the answer
+$ kubectl ate get actors -a kagent 2>/dev/null | grep -E 'NAME|01a2a7bb-3a0f-744d-b805-06d1f78dff65'
+ATESPACE   NAME                                           TEMPLATE                         STATE                   WORKER POD   WORKER IPS   VERSION   AGE
+kagent     session-01a2a7bb-3a0f-744d-b805-06d1f78dff65   kagent/day2-pi-go-288e7c9bf71d   ACTOR_STATE_SUSPENDED   <none>                    5         4s
+
+sent 12:06:39
+$ $KAGENT agent invoke --session 01a2a7bb-3a0f-744d-b805-06d1f78dff65 --task 'Which word did I ask you to remember?' -n kagent
+You asked me to remember the word **pelican**.
+

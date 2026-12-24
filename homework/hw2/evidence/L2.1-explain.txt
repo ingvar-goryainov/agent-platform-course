@@ -1,0 +1,245 @@
+2026-12-24 12:02:22 CET
+
+--- As shipped: the bash 3.2 of macOS cannot parse the case inside $( )
+$ /bin/bash --version | head -1
+GNU bash, version 3.2.57(1)-release (arm64-apple-darwin25)
+
+$ ./explain.sh
+
+===== kubectl explain agent.spec
+./explain.sh: command substitution: line 7: syntax error near unexpected token `newline'
+./explain.sh: command substitution: line 7: ` case $path in workerpool*'
+error: unexpected GroupVersion string:  echo ate.dev/v1;; *) echo api.kagent.dev/v1alpha3;; esac )
+exit code: 1
+
+--- A scratch copy with "(workerpool*)" and "(*)" as the case patterns
+$ diff ~/agent-platform-course/course/Day2/labs/L2.1-trace-revision/explain.sh explain.sh
+7c7
+<   kubectl explain "$path" --api-version="$( case $path in workerpool*) echo ate.dev/v1;; *) echo api.kagent.dev/v1alpha3;; esac )" 2>&1 | head -40
+---
+>   kubectl explain "$path" --api-version="$( case $path in (workerpool*) echo ate.dev/v1;; (*) echo api.kagent.dev/v1alpha3;; esac )" 2>&1 | head -40
+exit code: 1
+
+$ ./explain.sh
+
+===== kubectl explain agent.spec
+GROUP:      api.kagent.dev
+KIND:       Agent
+VERSION:    v1alpha3
+
+FIELD: spec <Object>
+
+
+DESCRIPTION:
+    AgentSpec pairs portable behavior with a platform-managed runtime.
+    References
+    are local to the Agent's namespace, including references nested in inline
+    template specs.
+    
+FIELDS:
+  egressPolicyRefs	<[]Object>
+    EgressPolicyRefs grants additional access to the whole runtime, including
+    shared subagents. Policies resolve in this Agent's namespace. Integration
+    access inferred from models and tools is always included. Changes update
+    existing Sessions without a new invocation or runtime restart.
+
+  harnessRef	<Object> -required-
+    HarnessRef selects the platform-managed runtime configuration that executes
+    the behavior.
+
+  template	<Object> -required-
+    Template selects the portable behavior this Agent exposes.
+
+
+
+===== kubectl explain agent.status
+GROUP:      api.kagent.dev
+KIND:       Agent
+VERSION:    v1alpha3
+
+FIELD: status <Object>
+
+
+DESCRIPTION:
+    AgentStatus reports compilation and preparation of an Agent.
+    
+FIELDS:
+  conditions	<[]Object>
+    Conditions report runtime readiness and independent egress grant admission.
+    EgressPoliciesApplied is False for EgressPolicyNotFound,
+    InvalidEgressPolicy,
+    or EgressGrantConflict; Applied means all grants are admitted. Grant issues
+    do not affect Ready.
+
+  desiredRevision	<string>
+    <no description>
+
+  latestSuccessfulRevision	<string>
+    <no description>
+
+  observedGeneration	<integer>
+    <no description>
+
+  warnings	<[]string>
+    Warnings reports non-blocking compatibility decisions made while compiling
+    this Agent.
+
+  workloadImage	<string>
+    WorkloadImage is the digest-pinned image selected for the desired revision.
+    Existing Sessions may still use an older revision and image.
+
+
+
+===== kubectl explain harness.spec
+GROUP:      api.kagent.dev
+KIND:       Harness
+VERSION:    v1alpha3
+
+FIELD: spec <Object>
+
+
+DESCRIPTION:
+    HarnessSpec defines a reusable runtime and its infrastructure policy.
+    
+FIELDS:
+  byo	<Object>
+    BYOHarness selects an image that implements kagent's private A2A contract.
+
+  claude	<Object>
+    ClaudeHarness selects the Claude runtime adapter.
+
+  codex	<Object>
+    CodexHarness selects the Codex runtime adapter.
+
+  env	<[]Object>
+    <no description>
+
+  kagent	<Object>
+    KagentHarness configures the kagent runtime adapter.
+
+  substrate	<Object> -required-
+    RuntimeSubstratePolicy contains the Substrate policy shared by all runtime
+    variants.
+
+  workload	<Object>
+    Workload overrides the built-in runtime image and its command. BYO requires
+    it.
+
+
+
+===== kubectl explain harness.spec.substrate
+GROUP:      api.kagent.dev
+KIND:       Harness
+VERSION:    v1alpha3
+
+FIELD: substrate <Object>
+
+
+DESCRIPTION:
+    RuntimeSubstratePolicy contains the Substrate policy shared by all runtime
+    variants.
+    
+FIELDS:
+  snapshotPolicy	<Object> -required-
+    SnapshotPolicy configures runtime snapshot storage.
+
+  workerPoolRef	<Object> -required-
+    WorkerPoolRef references a WorkerPool in the resource's namespace.
+
+
+
+===== kubectl explain harness.spec.workload
+GROUP:      api.kagent.dev
+KIND:       Harness
+VERSION:    v1alpha3
+
+FIELD: workload <Object>
+
+
+DESCRIPTION:
+    Workload overrides the built-in runtime image and its command. BYO requires
+    it.
+    
+FIELDS:
+  args	<[]string>
+    Args overrides the image command arguments when set.
+
+  command	<[]string>
+    Command overrides the image entrypoint when set.
+
+  image	<string>
+    Image overrides the release's built-in runtime image. BYO requires an image.
+    When set, it must be an OCI image reference pinned by sha256 digest.
+
+
+
+===== kubectl explain agenttemplate.spec
+GROUP:      api.kagent.dev
+KIND:       AgentTemplate
+VERSION:    v1alpha3
+
+FIELD: spec <Object>
+
+
+DESCRIPTION:
+    AgentTemplateSpec defines portable agent behavior.
+    
+FIELDS:
+  description	<string>
+    <no description>
+
+  modelConfig	<Object>
+    ModelConfig is required by managed harnesses and optional for BYO harnesses.
+
+  outputSchema	<Object>
+    OutputSchema constrains successful terminal output when this template is
+    compiled as the root agent.
+
+  outputSchemaFrom	<Object>
+    OutputSchemaFrom references a JSON Schema stored as JSON in a
+    same-namespace ConfigMap key.
+
+  outputSchemaStrict	<boolean>
+    OutputSchemaStrict tells OpenAI, Azure OpenAI, and Foundry (openai format)
+    to limit generation to the output schema. kagent then checks the schema
+    against OpenAI's strict mode rules on every provider.
+
+  plugins	<[]Object>
+    <no description>
+
+  promptTemplate	<Object>
+    AgentTemplatePromptTemplateSpec enables Go template rendering and ConfigMap
+    includes.
+
+  skills	<[]Object>
+    <no description>
+
+
+===== kubectl explain workerpool.spec
+GROUP:      ate.dev
+KIND:       WorkerPool
+VERSION:    v1
+
+FIELD: spec <Object>
+
+
+DESCRIPTION:
+    spec defines the desired state of WorkerPool
+    
+FIELDS:
+  replicas	<integer> -required-
+    replicas is the number of worker pods to run.
+
+  sandboxClasses	<[]Object> -required-
+    sandboxClasses lists the sandbox runtime families this pool runs. Exactly
+    one entry is allowed today. The names cannot change after creation.
+
+  template	<Object>
+    template holds optional metadata, scheduling, and resource settings for
+    worker workloads.
+
+  workerImage	<string> -required-
+    workerImage is the worker container image to deploy as workers.
+
+
+

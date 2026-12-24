@@ -1,0 +1,36 @@
+2026-12-24 11:56:33 CET
+Scratch copy of course/Day2/labs/L2.3-byo-harness-adk-go; ../_kagent is a clone of kagent v1.0.2
+
+$ git -C ../_kagent describe --tags
+v1.0.2
+
+$ go version
+go version go1.27.5 darwin/arm64
+
+--- With cgo (the default) the link step fails on this machine: its linker cannot read the macOS 27 SDK (shortened)
+$ go build ./... 2>&1 | grep -E "running cc failed|tapi error|unknown architecture|linker command failed" | cut -c1-160 | sort -u | head -5
+ in '/Library/Developer/CommandLineTools/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation.tbd'; tapi error: malformed file
+ in '/Library/Developer/CommandLineTools/SDKs/MacOSX27.0.sdk/usr/lib/libSystem.tbd'; tapi error: malformed file
+ in '/Library/Developer/CommandLineTools/SDKs/MacOSX27.0.sdk/usr/lib/libresolv.tbd'; tapi error: malformed file
+/Library/Developer/CommandLineTools/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation.tbd:4:54: error: unknown ar
+/Library/Developer/CommandLineTools/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/Security.framework/Versions/A/Security.tbd:4:20: error: unknown architecture
+exit code: 1
+
+--- Without cgo, as the Dockerfile of the lab builds it
+$ echo CGO_ENABLED=$CGO_ENABLED
+CGO_ENABLED=0
+
+$ go build ./...
+
+$ go vet ./...
+
+$ go test -count=1 -v ./...
+=== RUN   TestToolRunsAndWritesState
+--- PASS: TestToolRunsAndWritesState (0.00s)
+=== RUN   TestBeforeToolRejectsBlockedNamespace
+--- PASS: TestBeforeToolRejectsBlockedNamespace (0.00s)
+=== RUN   TestDemoToolsOffGivesPlainAgent
+--- PASS: TestDemoToolsOffGivesPlainAgent (0.00s)
+PASS
+ok  	example.invalid/day2-adk-byo	0.796s
+

@@ -1,0 +1,92 @@
+2026-12-24 12:20:37 CET
+
+$ kubectl config current-context
+kind-platform
+
+$ kubectl delete -n kagent agent adk-go-byo support-a support-b day2-pi-go assistant --ignore-not-found
+agent.api.kagent.dev "adk-go-byo" deleted from kagent namespace
+agent.api.kagent.dev "support-a" deleted from kagent namespace
+agent.api.kagent.dev "support-b" deleted from kagent namespace
+agent.api.kagent.dev "day2-pi-go" deleted from kagent namespace
+agent.api.kagent.dev "assistant" deleted from kagent namespace
+
+$ kubectl delete -n kagent harness adk-go-byo day2-kagent day2-pi-go --ignore-not-found
+harness.api.kagent.dev "adk-go-byo" deleted from kagent namespace
+harness.api.kagent.dev "day2-kagent" deleted from kagent namespace
+harness.api.kagent.dev "day2-pi-go" deleted from kagent namespace
+
+$ kubectl delete -n kagent egresspolicy day2-pi-go-egress --ignore-not-found
+egresspolicy.api.kagent.dev "day2-pi-go-egress" deleted from kagent namespace
+
+$ kubectl get egresspolicy -n kagent
+NAME                 AGE
+adk-go-byo-gateway   15m
+
+$ kubectl delete -n kagent agenttemplate support-persona --ignore-not-found
+agenttemplate.api.kagent.dev "support-persona" deleted from kagent namespace
+
+$ kubectl delete -n kagent workerpools.ate.dev day2-pool --ignore-not-found
+workerpool.ate.dev "day2-pool" deleted from kagent namespace
+
+--- not in the Cleanup section of the labs, but created by the apply.sh of L2.3
+$ kubectl delete -n kagent egresspolicy adk-go-byo-gateway --ignore-not-found
+egresspolicy.api.kagent.dev "adk-go-byo-gateway" deleted from kagent namespace
+
+--- what is left
+$ kubectl get agents,harnesses,agenttemplates,egresspolicies,workerpools.ate.dev -n kagent
+NAME                                  READY   AGE
+agent.api.kagent.dev/agent-builder    True    13h
+agent.api.kagent.dev/claude           True    13h
+agent.api.kagent.dev/e2e-hello        True    13h
+agent.api.kagent.dev/evals-agent      True    13h
+agent.api.kagent.dev/hello            True    13h
+agent.api.kagent.dev/k8s-agent        True    13h
+agent.api.kagent.dev/llm-router       True    13h
+agent.api.kagent.dev/writer-critics   True    13h
+
+NAME                                    AGE
+harness.api.kagent.dev/claude-default   14h
+harness.api.kagent.dev/codex-default    14h
+harness.api.kagent.dev/kagent-default   14h
+harness.api.kagent.dev/workflow         13h
+
+NAME                                DESIRED   REPLICAS   READY   SANDBOXCONFIG    RESOLVED   AGE
+workerpool.ate.dev/kagent-default   1         1          1       gvisor-default   True       14h
+
+$ kubectl get pods -n kagent | grep -c day2-pool
+0
+exit code: 1
+
+$ kubectl get applications -n argocd
+NAME                  SYNC STATUS   HEALTH STATUS
+agentgateway          Synced        Healthy
+agentgateway-crds     Synced        Healthy
+agentgateway-routes   Synced        Healthy
+agents                Synced        Healthy
+cert-manager          Synced        Healthy
+cnpg-operator         Synced        Healthy
+gateway-api-crds      Synced        Healthy
+harnesses             Synced        Healthy
+ingress               Synced        Healthy
+kagent                Synced        Healthy
+kagent-crds           Synced        Healthy
+keycloak              Synced        Healthy
+keycloak-operator     Synced        Healthy
+metrics-server        Synced        Healthy
+namespaces            Synced        Healthy
+observability         Synced        Healthy
+otel-collector        Synced        Healthy
+phoenix               Synced        Healthy
+platform              Synced        Healthy
+postgres              Synced        Healthy
+sso-secrets           Synced        Healthy
+substrate             Synced        Healthy
+substrate-atelet      Synced        Healthy
+substrate-bootstrap   Synced        Healthy
+substrate-crds        Synced        Healthy
+substrate-podcert     Synced        Healthy
+trust-bundle-gate     Synced        Healthy
+
+$ git status --short
+?? homework/hw2/
+

@@ -1,0 +1,96 @@
+2026-12-24 12:02:23 CET
+
+$ kubectl get pods -n ate-system
+NAME                                       READY   STATUS      RESTARTS      AGE
+ate-api-server-9dbf5bc68-bqrnc             2/2     Running     1 (13h ago)   13h
+ate-api-server-9dbf5bc68-nbnz5             2/2     Running     0             13h
+ate-controller-8597cb7866-vvl9m            1/1     Running     0             13h
+ate-idp-server-9fc74464c-vlfmd             1/1     Running     7 (33m ago)   13h
+ate-idp-server-9fc74464c-zhxp7             1/1     Running     4 (33m ago)   13h
+atelet-kjgrz                               2/2     Running     1 (13h ago)   13h
+atenet-egress-56d98c864c-jz5nj             1/1     Running     0             13h
+atenet-router-59d56b6b4d-425bg             1/1     Running     0             13h
+k8s-credential-provider-866b5f6bb6-4wf6z   1/1     Running     0             13h
+rustfs-545745bdf6-m5mps                    1/1     Running     0             13h
+rustfs-bucket-init-sdzkd                   0/1     Completed   0             13h
+substrate-bootstrap-8ffrs                  0/1     Completed   0             13h
+substrate-pg-1                             1/1     Running     0             13h
+substrate-pg-setup-g5hkg                   0/1     Completed   0             13h
+
+--- ate-controller has no line for the Agent. Its log holds only a warning about an OpenTelemetry endpoint
+$ AGENT=assistant ./ate-logs.sh ate-controller
+== pod/ate-controller-8597cb7866-vvl9m (last 40 lines, filtered for the agent name if AGENT is set)
+
+$ kubectl logs -n ate-system deploy/ate-controller | grep -c "Handle RPC"
+0
+exit code: 1
+
+$ kubectl logs -n ate-system deploy/ate-controller --tail=1 | cut -c1-200
+{"time":"2026-12-24T11:02:03.360026091Z","level":"WARN","msg":"OpenTelemetry SDK error","err":"failed to upload metrics: exporter export timeout: rpc error: code = Unavailable desc = connection error:
+
+--- The Handle RPC records are in ate-api-server (lines cut at 210 characters)
+$ AGENT=assistant ./ate-logs.sh ate-api-server | cut -c1-210 | head -8
+Defaulted container "ate-api-server" out of: ate-api-server, objectstore-plugin (init)
+== pod/ate-api-server-9dbf5bc68-bqrnc (last 40 lines, filtered for the agent name if AGENT is set)
+{"time":"2026-12-24T10:56:46.655114555Z","level":"INFO","msg":"Handle RPC","method":"/substrate.ateapi.v1.Control/GetActorTemplate","req":{"actor_template":{"atespace":"kagent","name":"assistant-579c102e06b9"}}
+{"time":"2026-12-24T10:56:46.819325875Z","level":"INFO","msg":"Handle RPC","method":"/substrate.ateapi.v1.Control/CreateActorTemplate","req":{"actor_template":{"metadata":{"atespace":"kagent","name":"assistant-
+{"time":"2026-12-24T10:56:47.517309375Z","level":"INFO","msg":"Handle RPC","method":"/substrate.ateapi.v1.Control/GetActorTemplate","req":{"actor_template":{"atespace":"kagent","name":"assistant-579c102e06b9"}}
+{"time":"2026-12-24T10:56:48.514528375Z","level":"INFO","msg":"Handle RPC","method":"/substrate.ateapi.v1.Control/GetActorTemplate","req":{"actor_template":{"atespace":"kagent","name":"assistant-579c102e06b9"}}
+{"time":"2026-12-24T10:56:49.527952668Z","level":"INFO","msg":"Handle RPC","method":"/substrate.ateapi.v1.Control/GetActorTemplate","req":{"actor_template":{"atespace":"kagent","name":"assistant-579c102e06b9"}}
+{"time":"2026-12-24T10:56:50.519102626Z","level":"INFO","msg":"Handle RPC","method":"/substrate.ateapi.v1.Control/GetActorTemplate","req":{"actor_template":{"atespace":"kagent","name":"assistant-579c102e06b9"}}
+{"time":"2026-12-24T10:56:51.517863085Z","level":"INFO","msg":"Handle RPC","method":"/substrate.ateapi.v1.Control/GetActorTemplate","req":{"actor_template":{"atespace":"kagent","name":"assistant-579c102e06b9"}}
+
+--- The golden Actor and the Session Actor, from the "Actor state changed" records of both ate-api-server pods
+$ kubectl logs -n ate-system <each ate-api-server pod> -c ate-api-server | jq (time, actor, operation, state)
+10:57:00.382	cc8298bf-27a8-4540-89df-ef1373575026	create	suspended
+10:57:01.621	cc8298bf-27a8-4540-89df-ef1373575026	resume	resuming
+10:57:04.691	cc8298bf-27a8-4540-89df-ef1373575026	resume	running
+10:57:04.698	cc8298bf-27a8-4540-89df-ef1373575026	suspend	suspending
+10:57:05.159	cc8298bf-27a8-4540-89df-ef1373575026	suspend	suspended
+10:57:05.334	cc8298bf-27a8-4540-89df-ef1373575026	delete	deleting
+10:57:05.552	cc8298bf-27a8-4540-89df-ef1373575026	delete	deleted
+10:57:10.686	session-01a2a7b2-9de5-721c-96c1-3dfc31ceb2db	create	suspended
+10:57:14.230	session-01a2a7b2-9de5-721c-96c1-3dfc31ceb2db	resume	resuming
+10:57:14.760	session-01a2a7b2-9de5-721c-96c1-3dfc31ceb2db	resume	running
+10:57:16.584	session-01a2a7b2-9de5-721c-96c1-3dfc31ceb2db	suspend	suspending
+10:57:16.914	session-01a2a7b2-9de5-721c-96c1-3dfc31ceb2db	suspend	suspended
+
+$ kubectl get actor
+error: the server doesn't have a resource type "actor"
+exit code: 1
+
+$ kubectl ate version 2>&1 | head -1
+Error: unknown subcommand "version"
+exit code: 1
+
+$ kubectl ate --version
+kubectl-ate version v1.0.1 commit=7ce6f439239c568285f6d897aaa4afd47752c775 built=2026-11-07T19:03:25-05:00 darwin/arm64
+
+$ kubectl ate get atespaces
+Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.
+NAME     AGE
+kagent   13h
+
+$ kubectl ate get actor-templates -a kagent 2>/dev/null
+ATESPACE   NAME                          GOLDEN TAG                             ERROR   AGE
+kagent     agent-builder-31de759252ce    069a96d7-de46-4078-aeac-58368813da0a           13h
+kagent     assistant-579c102e06b9        cc8298bf-27a8-4540-89df-ef1373575026           5m38s
+kagent     claude-96a60d78516c           447ad174-1e39-4d34-9fac-be02b7bf3086           13h
+kagent     e2e-hello-213327cc52b6        fe0a53f9-4db3-4655-8cec-2540d4bdafb2           13h
+kagent     evals-agent-96056b087acb      b6693f49-a51d-4f49-b894-5dad6ab8da4c           13h
+kagent     hello-8afa32dde3bc            ab8d6c9a-70e4-49b0-bcfa-9da041bbfeee           13h
+kagent     k8s-agent-227d70f53e25        c8637e79-dc60-4e93-bd6b-e9be99e81c58           13h
+kagent     llm-router-7785515cef6e       36681b47-dc98-45a9-925a-c29544f08a9b           13h
+kagent     writer-critics-fbc6fcb260d1   f41c141e-dfb8-4240-8093-4e47f361cfaa           13h
+
+$ kubectl ate get actors -a kagent 2>/dev/null
+ATESPACE   NAME                                           TEMPLATE                        STATE                   WORKER POD   WORKER IPS   VERSION   AGE
+kagent     session-01a2a7b2-9de5-721c-96c1-3dfc31ceb2db   kagent/assistant-579c102e06b9   ACTOR_STATE_SUSPENDED   <none>                    5         5m14s
+kagent     session-01a2a4da-8bbe-74d9-8082-c6abfbc5bf2e   kagent/e2e-hello-213327cc52b6   ACTOR_STATE_SUSPENDED   <none>                    6         13h
+kagent     session-01a2a4cb-5b7f-795a-83de-a27ec16a647e   kagent/hello-8afa32dde3bc       ACTOR_STATE_SUSPENDED   <none>                    18        13h
+kagent     session-01a2a4dc-0ff9-7eb0-b73c-ccd10cefc8cb   kagent/hello-8afa32dde3bc       ACTOR_STATE_SUSPENDED   <none>                    6         13h
+
+$ kubectl ate get workers 2>/dev/null
+NAME                                   POOL             STATE                 ACTORS   CPU(MILLICORES)   MEMORY         POD                                      AGE
+39017225-8bf9-436b-abc5-5ee9cf51293c   kagent-default   WORKER_STATE_ACTIVE   0/1000   0/8000            0/12167444Ki   kagent/kagent-default-7965d96fb5-thzdn   13h
+

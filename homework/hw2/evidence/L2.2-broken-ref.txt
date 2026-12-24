@@ -1,0 +1,57 @@
+2026-12-24 12:03:29 CET
+load average: { 7.26 7.11 8.06 }
+
+$ kubectl get agent support-a -n kagent -o jsonpath='{.status.latestSuccessfulRevision}{" desired="}{.status.desiredRevision}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}{"\n"}{end}'
+5d8c85a6e55d72c9f8471c0070452615cf388732888747497bf6e7053a8b916a desired=5d8c85a6e55d72c9f8471c0070452615cf388732888747497bf6e7053a8b916a
+Accepted=True Accepted
+EgressPoliciesApplied=True Applied
+ResolvedRefs=True Resolved
+Compatible=True Compatible
+Ready=True Ready
+
+$ kubectl patch agenttemplate support-persona -n kagent --type merge -p '{"spec":{"modelConfig":{"name":"does-not-exist"}}}'
+agenttemplate.api.kagent.dev/support-persona patched
+
+agent.api.kagent.dev/support-a condition met
+agent.api.kagent.dev/support-b condition met
+
+$ kubectl get agent support-a -n kagent -o jsonpath='{.status.latestSuccessfulRevision}{" desired="}{.status.desiredRevision}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}{"\n"}{end}'
+5d8c85a6e55d72c9f8471c0070452615cf388732888747497bf6e7053a8b916a desired=
+Accepted=True Accepted
+EgressPoliciesApplied=True Applied
+ResolvedRefs=False ReferenceResolutionFailed
+Compatible=False Blocked
+Ready=False Blocked
+
+$ kubectl get agent support-a -n kagent -o jsonpath='{.status.conditions[?(@.type=="ResolvedRefs")].message}{"\n"}'
+resolve ModelConfig "kagent/does-not-exist": not found
+
+--- a new Session while the template is broken, and the old Session S1
+$ NEW=$($KAGENT agent session create --agent support-a -n kagent --output-format json | jq -r .session.id)
+01a2a7b8-68c1-70ca-8f13-4f94c9c4a889
+
+$ $KAGENT agent session get 01a2a7b8-68c1-70ca-8f13-4f94c9c4a889 -n kagent --output-format json | jq -r .session.preparedRevision
+5d8c85a6e55d72c9f8471c0070452615cf388732888747497bf6e7053a8b916a
+
+$ $KAGENT agent invoke --session 01a2a7b8-68c1-70ca-8f13-4f94c9c4a889 --task 'say hi' -n kagent
+Hi there! How can I help you today? [v1]
+
+$ $KAGENT agent invoke --session 01a2a7b7-b9b9-7aae-aaa7-4af9efc0b98f --task 'say hi again' -n kagent
+Hi again! What can I do for you? [v1]
+
+--- restore
+$ kubectl patch agenttemplate support-persona -n kagent --type merge -p '{"spec":{"modelConfig":{"name":"default-model-config"}}}'
+agenttemplate.api.kagent.dev/support-persona patched
+
+$ kubectl wait --for=condition=Ready agent/support-a agent/support-b -n kagent --timeout=420s
+agent.api.kagent.dev/support-a condition met
+agent.api.kagent.dev/support-b condition met
+
+$ kubectl get agent support-a -n kagent -o jsonpath='{.status.latestSuccessfulRevision}{" desired="}{.status.desiredRevision}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}{"\n"}{end}'
+5d8c85a6e55d72c9f8471c0070452615cf388732888747497bf6e7053a8b916a desired=5d8c85a6e55d72c9f8471c0070452615cf388732888747497bf6e7053a8b916a
+Accepted=True Accepted
+EgressPoliciesApplied=True Applied
+ResolvedRefs=True Resolved
+Compatible=True Compatible
+Ready=True Ready
+

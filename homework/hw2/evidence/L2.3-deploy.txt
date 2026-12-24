@@ -1,0 +1,63 @@
+2026-12-24 12:04:52 CET
+load average: { 7.75 7.01 7.91 }
+
+$ docker buildx imagetools inspect ghcr.io/dimetron/agent-platform-course/day2-adk-byo:main --format '{{json .Manifest}}' | jq '{digest, platforms: [.manifests[].platform | select(.os!="unknown") | .os+"/"+.architecture]}'
+{
+  "digest": "sha256:62db18eaac9d80104f386a656dfc7aa6f2284d9902be094c5c86900cb3e78831",
+  "platforms": [
+    "linux/amd64",
+    "linux/arm64"
+  ]
+}
+
+IMAGE_REF=ghcr.io/dimetron/agent-platform-course/day2-adk-byo@sha256:62db18eaac9d80104f386a656dfc7aa6f2284d9902be094c5c86900cb3e78831
+
+--- the raw file is refused
+$ kubectl apply -n kagent -f harness-and-agent.yaml
+agent.api.kagent.dev/adk-go-byo created
+Error from server (Invalid): error when creating "harness-and-agent.yaml": Harness.api.kagent.dev "adk-go-byo" is invalid: spec.workload.image: Invalid value: "REPLACE_IMAGE_REF": spec.workload.image in body should match '^[^[:space:]@]+@sha256:[a-f0-9]{64}$'
+Error from server (Invalid): error when creating "harness-and-agent.yaml": EgressPolicy.api.kagent.dev "adk-go-byo-gateway" is invalid: spec.destinations[0].origin: Invalid value: "REPLACE_GATEWAY_ORIGIN": spec.destinations[0].origin in body should match '^https?://(\*\.([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+|([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)*)[a-z]([-a-z0-9]{0,61}[a-z0-9])?(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$'
+exit code: 1
+
+--- the refused file still created the Agent, so I removed it before the next step
+agent.api.kagent.dev "adk-go-byo" deleted from kagent namespace
+$ ./apply.sh
+harness.api.kagent.dev/adk-go-byo created
+agent.api.kagent.dev/adk-go-byo created
+egresspolicy.api.kagent.dev/adk-go-byo-gateway created
+agent.api.kagent.dev/adk-go-byo condition met
+fbffa8ebb43b42476d1bbe7b4dba96441dbef4e058b5a015afa662c914b7ddea  ghcr.io/dimetron/agent-platform-course/day2-adk-byo@sha256:62db18eaac9d80104f386a656dfc7aa6f2284d9902be094c5c86900cb3e78831
+
+Ready 9 s after the apply
+
+$ kubectl get agent adk-go-byo -n kagent -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.message}{"\n"}{end}workloadImage={.status.workloadImage}{"\n"}'
+Accepted=True Agent explicitly selects its template and harness
+EgressPoliciesApplied=True All requested egress grants are admitted
+ResolvedRefs=True All runtime references resolved
+Compatible=True Resolved configuration is compatible with the Harness
+Ready=True ActorTemplate golden snapshot is ready
+workloadImage=ghcr.io/dimetron/agent-platform-course/day2-adk-byo@sha256:62db18eaac9d80104f386a656dfc7aa6f2284d9902be094c5c86900cb3e78831
+
+$ kubectl get harness adk-go-byo -n kagent -o yaml | sed -n "/^spec:/,\$p"
+spec:
+  byo: {}
+  env:
+  - name: OPENAI_BASE_URL
+    value: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1
+  - name: MODEL_NAME
+    value: claude-haiku-5-5
+  substrate:
+    snapshotPolicy:
+      location: s3://ate-snapshots/kagent/
+    workerPoolRef:
+      name: kagent-default
+  workload:
+    command:
+    - /day2-adk-byo
+    image: ghcr.io/dimetron/agent-platform-course/day2-adk-byo@sha256:62db18eaac9d80104f386a656dfc7aa6f2284d9902be094c5c86900cb3e78831
+
+$ kubectl get egresspolicy adk-go-byo-gateway -n kagent -o yaml | sed -n "/^spec:/,\$p"
+spec:
+  destinations:
+  - origin: http://agentgateway-proxy.agentgateway-system.svc.cluster.local
+

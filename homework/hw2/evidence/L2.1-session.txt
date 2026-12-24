@@ -1,0 +1,60 @@
+2026-12-24 11:57:09 CET
+load average: { 11.88 6.72 8.35 }
+
+$ SESSION=$($KAGENT agent session create --agent assistant -n kagent --output-format json | jq -r .session.id)
+01a2a7b2-9de5-721c-96c1-3dfc31ceb2db
+
+$ $KAGENT agent session list -n kagent
++--------------------------------------+------------------+-------+----------------------+
+| ID                                   | AGENT            | STATE | CREATED              |
++--------------------------------------+------------------+-------+----------------------+
+| 01a2a4cb-5b7f-795a-83de-a27ec16a647e | kagent/hello     | READY | 2026-12-23T21:25:20Z |
+| 01a2a4da-8bbe-74d9-8082-c6abfbc5bf2e | kagent/e2e-hello | READY | 2026-12-23T21:41:55Z |
+| 01a2a4dc-0ff9-7eb0-b73c-ccd10cefc8cb | kagent/hello     | READY | 2026-12-23T21:43:35Z |
+| 01a2a7b2-9de5-721c-96c1-3dfc31ceb2db | kagent/assistant | READY | 2026-12-24T10:57:10Z |
++--------------------------------------+------------------+-------+----------------------+
+
+$ kubectl ate get actors -a kagent 2>/dev/null | grep -E 'NAME|01a2a7b2-9de5-721c-96c1-3dfc31ceb2db'
+ATESPACE   NAME                                           TEMPLATE                        STATE                   WORKER POD   WORKER IPS   VERSION   AGE
+kagent     session-01a2a7b2-9de5-721c-96c1-3dfc31ceb2db   kagent/assistant-579c102e06b9   ACTOR_STATE_SUSPENDED   <none>                    1         0s
+
+sent 11:57:13
+$ $KAGENT agent invoke --session 01a2a7b2-9de5-721c-96c1-3dfc31ceb2db --task 'hi' -n kagent
+Hi! What can I help you with today? I can read and edit files in the workspace, search through them, and run shell commands.
+
+answered 11:57:16
+
+Actor state, polled during the turn:
+11:57:11  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:12  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:12  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:13  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:14  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:14  ACTOR_STATE_RUNNING worker: kagent/kagent-default-7965d96fb5-thzdn
+11:57:15  ACTOR_STATE_RUNNING worker: kagent/kagent-default-7965d96fb5-thzdn
+11:57:16  ACTOR_STATE_RUNNING worker: kagent/kagent-default-7965d96fb5-thzdn
+11:57:16  ACTOR_STATE_SUSPENDING worker: kagent/kagent-default-7965d96fb5-thzdn
+11:57:17  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:18  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:18  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:19  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:20  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:20  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:21  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:22  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:22  ACTOR_STATE_SUSPENDED worker: <none>
+11:57:23  
+$ $KAGENT agent session list -n kagent
++--------------------------------------+------------------+-------+----------------------+
+| ID                                   | AGENT            | STATE | CREATED              |
++--------------------------------------+------------------+-------+----------------------+
+| 01a2a4cb-5b7f-795a-83de-a27ec16a647e | kagent/hello     | READY | 2026-12-23T21:25:20Z |
+| 01a2a4da-8bbe-74d9-8082-c6abfbc5bf2e | kagent/e2e-hello | READY | 2026-12-23T21:41:55Z |
+| 01a2a4dc-0ff9-7eb0-b73c-ccd10cefc8cb | kagent/hello     | READY | 2026-12-23T21:43:35Z |
+| 01a2a7b2-9de5-721c-96c1-3dfc31ceb2db | kagent/assistant | READY | 2026-12-24T10:57:10Z |
++--------------------------------------+------------------+-------+----------------------+
+
+$ kubectl ate get actors -a kagent 2>/dev/null | grep -E 'NAME|01a2a7b2-9de5-721c-96c1-3dfc31ceb2db'
+ATESPACE   NAME                                           TEMPLATE                        STATE                   WORKER POD   WORKER IPS   VERSION   AGE
+kagent     session-01a2a7b2-9de5-721c-96c1-3dfc31ceb2db   kagent/assistant-579c102e06b9   ACTOR_STATE_SUSPENDED   <none>                    5         14s
+

@@ -1,0 +1,64 @@
+2026-12-24 11:56:46 CET
+load average: { 5.90 5.37 7.93 }
+
+$ kubectl config current-context
+kind-platform
+
+$ kubectl apply -f assistant-agent.yaml
+agent.api.kagent.dev/assistant created
+
+$ kubectl wait --for=condition=Ready agent/assistant -n kagent --timeout=300s
+agent.api.kagent.dev/assistant condition met
+
+Ready 20 s after the apply
+
+$ AGENT=assistant NS=kagent ./trace-agent.sh
+
+== 1. Agent: conditions and revisions (status is owned by the controller)
+NAME        READY   AGE
+assistant   True    21s
+Accepted=True (Accepted)
+EgressPoliciesApplied=True (Applied)
+ResolvedRefs=True (Resolved)
+Compatible=True (Compatible)
+Ready=True (Ready)
+desiredRevision=579c102e06b9cb00f4ee70de39c570f8950e3d32f0692a687e141dc00b5824cc
+latestSuccessfulRevision=579c102e06b9cb00f4ee70de39c570f8950e3d32f0692a687e141dc00b5824cc
+workloadImage=ghcr.io/kagent-dev/kagent/golang-adk@sha256:b30410d8b267e570db18343feda6582766da1feb64d337ba398bd416da247692
+warnings=
+
+== 2. Harness kagent-default (runtime variant, workload override, WorkerPool ref, snapshot location)
+spec:
+  kagent: {}
+  substrate:
+    snapshotPolicy:
+      location: s3://ate-snapshots/kagent/
+    workerPoolRef:
+      name: kagent-default
+
+== 3. WorkerPool kagent-default (ate.dev/v1): sandbox class and resolved SandboxConfig
+NAME             DESIRED   REPLICAS   READY   SANDBOXCONFIG    RESOLVED   AGE
+kagent-default   1         1          1       gvisor-default   True       13h
+class=gvisor configRef=gvisor-default
+
+== 4. SandboxConfig objects (cluster-scoped)
+NAME             CLASS    DEFAULT   AGE
+gvisor-default   gvisor   v7        13h
+
+== 5. Substrate control plane pods (ate-system)
+NAME                                       READY   STATUS      RESTARTS      AGE
+ate-api-server-9dbf5bc68-bqrnc             2/2     Running     1 (13h ago)   13h
+ate-api-server-9dbf5bc68-nbnz5             2/2     Running     0             13h
+ate-controller-8597cb7866-vvl9m            1/1     Running     0             13h
+ate-idp-server-9fc74464c-vlfmd             1/1     Running     7 (27m ago)   13h
+ate-idp-server-9fc74464c-zhxp7             1/1     Running     4 (27m ago)   13h
+atelet-kjgrz                               2/2     Running     1 (13h ago)   13h
+atenet-egress-56d98c864c-jz5nj             1/1     Running     0             13h
+atenet-router-59d56b6b4d-425bg             1/1     Running     0             13h
+k8s-credential-provider-866b5f6bb6-4wf6z   1/1     Running     0             13h
+rustfs-545745bdf6-m5mps                    1/1     Running     0             13h
+rustfs-bucket-init-sdzkd                   0/1     Completed   0             13h
+substrate-bootstrap-8ffrs                  0/1     Completed   0             13h
+substrate-pg-1                             1/1     Running     0             13h
+substrate-pg-setup-g5hkg                   0/1     Completed   0             13h
+

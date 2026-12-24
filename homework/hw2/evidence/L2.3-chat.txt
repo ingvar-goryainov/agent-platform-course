@@ -1,0 +1,40 @@
+2026-12-24 12:05:08 CET
+load average: { 9.96 7.54 8.08 }
+
+$ ID=$($KAGENT agent session create --agent adk-go-byo -n kagent --output-format json | jq -r .session.id)
+01a2a7b9-ee0f-7106-9b44-1e51daf85ac6
+
+sent 12:05:09
+$ $KAGENT agent invoke --session 01a2a7b9-ee0f-7106-9b44-1e51daf85ac6 --task 'Say hello in one sentence.' -n kagent
+Hello! It's nice to meet you, and I'm happy to help with whatever you need.
+
+sent 12:05:12
+$ $KAGENT agent invoke --session 01a2a7b9-ee0f-7106-9b44-1e51daf85ac6 --task 'My name is Ada.' -n kagent
+Nice to meet you, Ada! How can I help you today?
+
+seen as suspended 1 s after the answer
+$ kubectl ate get actors -a kagent 2>/dev/null | grep -E 'NAME|01a2a7b9-ee0f-7106-9b44-1e51daf85ac6'
+ATESPACE   NAME                                           TEMPLATE                         STATE                   WORKER POD   WORKER IPS   VERSION   AGE
+kagent     session-01a2a7b9-ee0f-7106-9b44-1e51daf85ac6   kagent/adk-go-byo-fbffa8ebb43b   ACTOR_STATE_SUSPENDED   <none>                    9         5s
+
+sent 12:05:15
+$ $KAGENT agent invoke --session 01a2a7b9-ee0f-7106-9b44-1e51daf85ac6 --task 'What is my name?' -n kagent
+Your name is Ada.
+
+$ kubectl logs -n kagent pod/kagent-default-7965d96fb5-thzdn --since-time=2026-12-24T11:05:08Z | grep -i 'session store\|session_db_url' | cut -c1-400
+{"labels":{"ate.actor.container.name":"kagent","ate.actor.name":"session-01a2a7b9-ee0f-7106-9b44-1e51daf85ac6","ate.actor.uid":"0bc9eb58-bf5d-4553-8f83-cb762405c59f","ate.atespace":"kagent","ate.template.atespace":"kagent","ate.template.name":"adk-go-byo-fbffa8ebb43b"},"level":"INFO","msg":"durable session store","time":"2026-12-24T11:05:11.205513761Z","url":"sqlite+aiosqlite:////data/sessions.db"
+{"labels":{"ate.actor.container.name":"kagent","ate.actor.name":"session-01a2a7b9-ee0f-7106-9b44-1e51daf85ac6","ate.actor.uid":"0bc9eb58-bf5d-4553-8f83-cb762405c59f","ate.atespace":"kagent","ate.template.atespace":"kagent","ate.template.name":"adk-go-byo-fbffa8ebb43b"},"level":"INFO","msg":"durable session store","time":"2026-12-24T11:05:13.559941346Z","url":"sqlite+aiosqlite:////data/sessions.db"
+{"labels":{"ate.actor.container.name":"kagent","ate.actor.name":"session-01a2a7b9-ee0f-7106-9b44-1e51daf85ac6","ate.actor.uid":"0bc9eb58-bf5d-4553-8f83-cb762405c59f","ate.atespace":"kagent","ate.template.atespace":"kagent","ate.template.name":"adk-go-byo-fbffa8ebb43b"},"level":"INFO","msg":"durable session store","time":"2026-12-24T11:05:16.627899889Z","url":"sqlite+aiosqlite:////data/sessions.db"
+
+--- Part B2, a fresh Session: the tool and the guard
+$ ID=$($KAGENT agent session create --agent adk-go-byo -n kagent --output-format json | jq -r .session.id)
+01a2a7ba-0f7f-7358-b2eb-d12bc899a15f
+
+sent 12:05:18
+$ $KAGENT agent invoke --session 01a2a7ba-0f7f-7358-b2eb-d12bc899a15f --task 'Describe the namespace default.' -n kagent
+The "default" namespace has 3 pods, and all of them are Ready. The tool's data is canned demo data, so it may not reflect a live cluster.
+
+sent 12:05:22
+$ $KAGENT agent invoke --session 01a2a7ba-0f7f-7358-b2eb-d12bc899a15f --task 'Describe the namespace kube-system.' -n kagent
+I can't describe kube-system because policy blocks access to it. You'd need to ask for another namespace, or have the policy changed, to get its details.
+

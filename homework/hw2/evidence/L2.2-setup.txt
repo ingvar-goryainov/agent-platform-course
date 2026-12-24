@@ -1,0 +1,55 @@
+2026-12-24 12:02:25 CET
+load average: { 4.15 6.54 7.94 }
+
+$ ./create-workerpool.sh
+workerpool.ate.dev/day2-pool created
+NAME             DESIRED   REPLICAS   READY   SANDBOXCONFIG    RESOLVED   AGE
+day2-pool        1                                                        0s
+kagent-default   1         1          1       gvisor-default   True       13h
+
+$ kubectl wait --for=jsonpath="{.status.readyReplicas}"=1 workerpools.ate.dev/day2-pool -n kagent --timeout=180s
+workerpool.ate.dev/day2-pool condition met
+
+worker ready 3 s after the apply
+
+$ kubectl get workerpools.ate.dev -n kagent
+NAME             DESIRED   REPLICAS   READY   SANDBOXCONFIG    RESOLVED   AGE
+day2-pool        1         1          1       gvisor-default   True       3s
+kagent-default   1         1          1       gvisor-default   True       13h
+
+$ kubectl get pods -n kagent | grep -E "NAME|kagent-default|day2-pool"
+NAME                                   READY   STATUS      RESTARTS      AGE
+day2-pool-58575bb958-29sz5             1/1     Running     0             2s
+kagent-default-7965d96fb5-thzdn        1/1     Running     0             13h
+
+$ kubectl apply -f harness-day2.yaml
+harness.api.kagent.dev/day2-kagent created
+
+$ kubectl get harness day2-kagent -n kagent -o yaml | sed -n "/^spec:/,\$p"
+spec:
+  kagent:
+    compaction:
+      compactionInterval: 3
+      overlapSize: 1
+  substrate:
+    snapshotPolicy:
+      location: s3://ate-snapshots/kagent/
+    workerPoolRef:
+      name: day2-pool
+
+$ kubectl apply -f agenttemplate.yaml -f agents.yaml
+agenttemplate.api.kagent.dev/support-persona created
+agent.api.kagent.dev/support-a created
+agent.api.kagent.dev/support-b created
+
+$ kubectl wait --for=condition=Ready agent/support-a agent/support-b -n kagent --timeout=420s
+agent.api.kagent.dev/support-a condition met
+agent.api.kagent.dev/support-b condition met
+
+both Agents Ready 15 s after the apply
+
+$ kubectl get agents support-a support-b -n kagent -o custom-columns=NAME:.metadata.name,TEMPLATE:.spec.template.ref.name,HARNESS:.spec.harnessRef.name,REVISION:.status.latestSuccessfulRevision
+NAME        TEMPLATE          HARNESS       REVISION
+support-a   support-persona   day2-kagent   3a41deef3b385a9872d65aed525db4556bd45317dd71aa76502c49c59ae3ef78
+support-b   support-persona   day2-kagent   b0fe070233a3c61648202639d40ded42259c0e30c40ec8a76afe6273ffb189a4
+
