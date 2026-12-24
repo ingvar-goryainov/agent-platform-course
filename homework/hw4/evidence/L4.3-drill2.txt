@@ -1,0 +1,27 @@
+2026-12-24 21:52:51 CET
+Drill 2: an Agent that names a Harness that does not exist
+
+$ tools/healthy.sh 60
+healthy after 0 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+$ tools/drill.sh 2-missing-harness.yaml agent/zz-drill-harness 'ResolvedRefs=False'
+21:52:51 apply 2-missing-harness.yaml
+agent.api.kagent.dev/zz-drill-harness created
+--- after 0 s
+Accepted=True  Accepted: Agent explicitly selects its template and harness
+EgressPoliciesApplied=True  Applied: All requested egress grants are admitted
+ResolvedRefs=False  ReferenceResolutionFailed: resolve Harness "kagent/no-such-harness": not found
+Compatible=False  Blocked: blocked by ResolvedRefs
+Ready=False  Blocked: blocked by ResolvedRefs
+=== first signal after 0 s
+
+$ kc -n kagent get agent/zz-drill-harness
+NAME               READY   AGE
+zz-drill-harness   False   0s
+
+$ kc delete -f $LABS/L4.3-fault-injection/drills/2-missing-harness.yaml
+agent.api.kagent.dev "zz-drill-harness" deleted from kagent namespace
+
+$ tools/healthy.sh 120
+healthy after 0 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+

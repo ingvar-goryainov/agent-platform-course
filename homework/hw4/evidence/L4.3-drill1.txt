@@ -1,0 +1,92 @@
+2026-12-24 21:52:26 CET
+Drill 1: an Agent that names a ModelConfig that does not exist
+
+$ tools/healthy.sh 60
+healthy after 1 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+$ tools/drill.sh 1-missing-modelconfig.yaml agent/zz-drill-model ResolvedRefs=False
+21:52:28 apply 1-missing-modelconfig.yaml
+agent.api.kagent.dev/zz-drill-model created
+--- after 0 s
+Accepted=True  Accepted: Agent explicitly selects its template and harness
+EgressPoliciesApplied=True  Applied: All requested egress grants are admitted
+ResolvedRefs=False  ReferenceResolutionFailed: resolve ModelConfig "kagent/no-such-model-config": not found
+Compatible=False  Blocked: blocked by ResolvedRefs
+Ready=False  Blocked: blocked by ResolvedRefs
+=== first signal after 0 s
+
+$ kc -n kagent describe agent zz-drill-model | sed -n "/^Status/,\$p"
+Status:
+  Conditions:
+    Last Transition Time:  2026-12-24T20:52:28Z
+    Message:               Agent explicitly selects its template and harness
+    Observed Generation:   1
+    Reason:                Accepted
+    Status:                True
+    Type:                  Accepted
+    Last Transition Time:  2026-12-24T20:52:28Z
+    Message:               All requested egress grants are admitted
+    Observed Generation:   1
+    Reason:                Applied
+    Status:                True
+    Type:                  EgressPoliciesApplied
+    Last Transition Time:  2026-12-24T20:52:28Z
+    Message:               resolve ModelConfig "kagent/no-such-model-config": not found
+    Observed Generation:   1
+    Reason:                ReferenceResolutionFailed
+    Status:                False
+    Type:                  ResolvedRefs
+    Last Transition Time:  2026-12-24T20:52:28Z
+    Message:               blocked by ResolvedRefs
+    Observed Generation:   1
+    Reason:                Blocked
+    Status:                False
+    Type:                  Compatible
+    Last Transition Time:  2026-12-24T20:52:28Z
+    Message:               blocked by ResolvedRefs
+    Observed Generation:   1
+    Reason:                Blocked
+    Status:                False
+    Type:                  Ready
+  Observed Generation:     1
+Events:                    <none>
+
+$ kc -n kagent get agent zz-drill-model
+NAME             READY   AGE
+zz-drill-model   False   0s
+
+$ SID=$(cat $S/d1.sid); time say $SID "The Agent zz-drill-model in the namespace kagent is not Ready. Why, and what is the fix?"
+**Why:** The Agent `zz-drill-model` references a ModelConfig that doesn't exist. Its `Ready` condition is blocked by `ResolvedRefs`, which failed with `resolve ModelConfig "kagent/no-such-model-config": not found`. The `Accepted` and `EgressPoliciesApplied` conditions are fine.
+
+The namespace has only two ModelConfigs: `claude-model-config` and `default-model-config`.
+
+**Fix:** Point the agent at an existing ModelConfig. Edit the agent and change the Model Config name under the inline template from `no-such-model-config` to one of the existing names:
+
+```
+kubectl -n kagent edit agent zz-drill-model
+```
+
+For example, use `default-model-config`. Alternatively, create a ModelConfig named `no-such-model-config`.
+
+The agent's description is "Drill 1, delete me," so it may be a leftover test object. If so, you can remove it instead with `kubectl -n kagent delete agent zz-drill-model`.
+
+The warning events in the namespace (readiness and liveness probe timeouts on the controller, UI, postgres, and other pods) are unrelated to this agent's Ready state.
+
+$ kc -n kagent get modelconfig
+NAME                   PROVIDER    MODEL
+claude-model-config    Anthropic   claude-haiku-5-5
+default-model-config   OpenAI      claude-haiku-5-5
+
+$ kc delete -f $LABS/L4.3-fault-injection/drills/1-missing-modelconfig.yaml
+agent.api.kagent.dev "zz-drill-model" deleted from kagent namespace
+
+$ kag agent session delete $(cat $S/d1.sid)
++--------------------------------------+------------------+---------+----------------------+
+| ID                                   | AGENT            | STATE   | CREATED              |
++--------------------------------------+------------------+---------+----------------------+
+| 01a2a9d3-a453-7ae1-ae0a-b1b131e0ee92 | kagent/k8s-agent | DELETED | 2026-12-24T20:52:29Z |
++--------------------------------------+------------------+---------+----------------------+
+
+$ tools/healthy.sh 120
+healthy after 1 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+

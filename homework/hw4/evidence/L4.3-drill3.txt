@@ -1,0 +1,33 @@
+2026-12-24 21:52:52 CET
+Drill 3: a ModelConfig whose key Secret does not exist
+
+$ tools/healthy.sh 60
+healthy after 0 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+$ tools/drill.sh 3-missing-key.yaml agent/zz-drill-nokey 'ResolvedRefs=False'
+21:52:52 apply 3-missing-key.yaml
+modelconfig.api.kagent.dev/zz-drill-nokey created
+agent.api.kagent.dev/zz-drill-nokey created
+--- after 1 s
+Accepted=True  Accepted: Agent explicitly selects its template and harness
+EgressPoliciesApplied=True  Applied: All requested egress grants are admitted
+ResolvedRefs=False  ReferenceResolutionFailed: resolve ModelConfig "kagent/zz-drill-nokey": secret zz-drill-no-such-secret not found
+Compatible=False  Blocked: blocked by ResolvedRefs
+Ready=False  Blocked: blocked by ResolvedRefs
+=== first signal after 1 s
+
+$ kc -n kagent get modelconfig zz-drill-nokey -o json | jq -r ".status.conditions[]|\"\(.type)=\(.status) \(.reason): \(.message)\""
+Accepted=True Accepted: ModelConfig configuration accepted
+ResolvedRefs=False APIKeySecretNotFound: secret zz-drill-no-such-secret not found
+
+$ kc -n kagent get agent/zz-drill-nokey
+NAME             READY   AGE
+zz-drill-nokey   False   1s
+
+$ kc delete -f $LABS/L4.3-fault-injection/drills/3-missing-key.yaml
+modelconfig.api.kagent.dev "zz-drill-nokey" deleted from kagent namespace
+agent.api.kagent.dev "zz-drill-nokey" deleted from kagent namespace
+
+$ tools/healthy.sh 120
+healthy after 0 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+

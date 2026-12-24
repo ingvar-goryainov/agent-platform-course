@@ -1,0 +1,177 @@
+2026-12-24 22:17:10 CET
+L4.4 steps 2 and 3: Phoenix chart 15.0.1 to 15.0.2 by pull request in the cluster's Gitea (the rollback was not run)
+
+$ tools/healthy.sh 60
+healthy after 1 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+$ tags
+newest tags: 15.0.0 15.0.1 15.0.2
+15.0.1 appVersion 23.1.0 sha256:69e89cd590abb3b522ef31c939fb26813656cf509495a1db3e49edcefd3df8bd
+15.0.2 appVersion 23.2.0 sha256:6ade47ad392d9615ec48318bca2b52017653d2c214da940c6024203d38eb4dc5
+
+$ gh api repos/Arize-ai/phoenix/compare/arize-phoenix-v23.1.0...arize-phoenix-v23.2.0 --jq '"commits \(.total_commits), files \(.files|length), files with migration, alembic, schema or db in the path: \([.files[].filename|select(test("alembic|migrat|schema|/db/";"i"))]|length)"'
+commits 19, files 76, files with migration, alembic, schema or db in the path: 0
+
+Release notes of 23.2.0, read before the bump: one feature (a third-party analytics script, Reo.dev, in the web UI, on by default) and three fixes (model prices, the evals package, a file name). The chart is a patch, the application is a minor. While 23.2.0 ran I used only the REST API and did not open the UI.
+
+--- before
+
+$ tools/px-facts.sh | tee $S/facts-before.txt
+chart 15.0.1, image docker.io/arizephoenix/phoenix:version-23.1.0-nonroot
+server says: x-phoenix-server-version: 23.1.0
+schema revision 0ac7174be711
+projects 9
+traces 2678
+spans 5588
+span_annotations 211
+evaluators 12
+prompts 3
+oldest trace 3e81b5a117c69db3d5401dfc566ac8ef 2026-12-23 21:21:53.095195
+
+$ kc -n observability exec -i deploy/phoenix -- python3 - < <scratch>/run/pxbak.py > <scratch>/phoenix-backup.db; python3 -c "
+import sqlite3; c=sqlite3.connect('<scratch>/phoenix-backup.db'); print('backup:', c.execute('pragma integrity_check').fetchone()[0], '| traces', c.execute('select count(*) from traces').fetchone()[0], '| schema', c.execute('select version_num from alembic_version').fetchone()[0])"; ls -l <scratch>/phoenix-backup.db | awk '{print $5" bytes, in the scratch folder only"}'
+backup: ok | traces 2678 | schema 0ac7174be711
+17920000 bytes, in the scratch folder only
+
+--- the pull request
+
+$ tools/gitea-pr.sh open phoenix-15.0.2 'Phoenix chart 15.0.1 to 15.0.2' 'Patch of the chart; Phoenix itself goes from 23.1.0 to 23.2.0. No migration in the diff between the two versions. Data copied before the merge.' '. <scratch>/run/bump.sh'
+commit c4a9d9d Phoenix chart 15.0.1 to 15.0.2
+
+ platform-lock.json | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+--- a/platform-lock.json
++++ b/platform-lock.json
+-    "phoenix":         { "repo": "registry-1.docker.io/arizephoenix", "chart": "phoenix-helm",      "version": "15.0.1", "appVersion": "23.1.0", "ociDigest": "sha256:69e89cd590abb3b522ef31c939fb26813656cf509495a1db3e49edcefd3df8bd" },
++    "phoenix":         { "repo": "registry-1.docker.io/arizephoenix", "chart": "phoenix-helm",      "version": "15.0.2", "appVersion": "23.2.0", "ociDigest": "sha256:6ade47ad392d9615ec48318bca2b52017653d2c214da940c6024203d38eb4dc5" },
+remote: 
+remote: Create a new pull request for 'phoenix-15.0.2':        
+remote:   http://gitea.localhost:8080/platform/platform/pulls/new/phoenix-15.0.2        
+remote: 
+{"number":1,"state":"open","title":"Phoenix chart 15.0.1 to 15.0.2","base":"main","head":"phoenix-15.0.2","mergeable":true,"changed_files":1}
+
+$ diff <(helm template a <scratch>/pr-phoenix-15.0.2/apps -f <scratch>/pr-phoenix-15.0.2/platform-lock.json --set repoURL=x) <(helm template a ~/agent-platform-course/course/platform/apps -f ~/agent-platform-course/course/platform/platform-lock.json --set repoURL=x)
+814c814
+<     targetRevision: "15.0.2"
+---
+>     targetRevision: "15.0.1"
+exit code: 1
+
+--- merge, and the sync with ArgoCD's own polling (no manual refresh)
+
+$ tools/gitea-pr.sh merge 1; tools/time-sync.sh 15.0.2
+{"number":1,"state":"closed","merged":true,"merged_at":"2026-12-24T21:17:48Z","merge_commit_sha":"11008363cefc3036479df27be3ad30457e249f30"}
++0 s  phoenix: 15.0.1 Synced Healthy 15.0.1
++0 s  HTTP 200
++288 s  phoenix: 15.0.2 Synced Healthy 15.0.1
++291 s  phoenix: 15.0.2 Synced Progressing 15.0.2
++291 s  HTTP 503
+NOT done after 420 s
+exit code: 1
+
+$ tools/px-facts.sh | tee $S/facts-bumped.txt
+chart 15.0.2, image docker.io/arizephoenix/phoenix:version-23.2.0-nonroot
+curl: (22) The requested URL returned error: 503
+server says: 
+schema revision 0ac7174be711
+projects 9
+traces 2712
+spans 5671
+span_annotations 215
+evaluators 12
+prompts 3
+oldest trace 3e81b5a117c69db3d5401dfc566ac8ef 2026-12-23 21:21:53.095195
+
+$ curl -fsS "$PX/v1/projects/kagent/spans?trace_id=3e81b5a117c69db3d5401dfc566ac8ef&limit=50" | jq -r "[.data[]|select(.context.trace_id==\"3e81b5a117c69db3d5401dfc566ac8ef\")]|\"oldest trace: \(length) spans\""
+curl: (22) The requested URL returned error: 503
+
+--- 22:26:29: Phoenix 23.2.0 does not become Ready
+
+$ kc -n observability get events --sort-by=.lastTimestamp -o json | jq -r '.items[]|select(.involvedObject.name|startswith("phoenix-7c7"))|"\(.lastTimestamp[11:19]) x\(.count // 1) \(.reason): \(.message[0:150])"'
+null x1 Scheduled: Successfully assigned observability/phoenix-7c7654c45-6pjvr to platform-control-plane
+21:22:50 x1 SuccessfulCreate: Created pod: phoenix-7c7654c45-6pjvr
+21:22:50 x1 Pulling: Pulling image "docker.io/arizephoenix/phoenix:version-23.2.0-nonroot"
+21:23:29 x1 Pulled: Successfully pulled image "docker.io/arizephoenix/phoenix:version-23.2.0-nonroot" in 38.634s (38.634s including waiting). Image size: 329870151 bytes.
+21:23:54 x25 Unhealthy: Startup probe failed: Get "http://10.244.0.91:6006/healthz": dial tcp 10.244.0.91:6006: connect: connection refused
+21:25:30 x1 Pulled: Container image "docker.io/arizephoenix/phoenix:version-23.2.0-nonroot" already present on machine and can be accessed by the pod
+21:25:30 x2 Created: Container created
+21:25:31 x2 Started: Container started
+21:26:01 x2 Killing: Container phoenix failed startup probe, will be restarted
+
+$ kc -n observability get pod/phoenix-7c7654c45-6pjvr -o json | jq -c '.status.containerStatuses[0]|{ready,restartCount,state,lastState}'
+{"ready":false,"restartCount":1,"state":{"running":{"startedAt":"2026-12-24T21:25:31Z"}},"lastState":{"terminated":{"containerID":"containerd://05c6202dc3b22668c5dd045608183599ae6601e45f1b595fa4493bacf70407c2","exitCode":137,"finishedAt":"2026-12-24T21:25:30Z","reason":"Error","startedAt":"2026-12-24T21:23:29Z"}}}
+
+$ kc -n observability logs pod/phoenix-7c7654c45-6pjvr --previous --timestamps 2>&1 | grep -E 'Migrations completed|Started server|Application startup|cost manifest|builtin evaluators|Uvicorn running|Running migrations|Phoenix' | cut -c1-190
+2026-12-24T21:23:56.572203345Z 🏃‍♀️‍➡️ Running migrations on the database.
+2026-12-24T21:23:56.700999886Z ✅ Migrations completed in 0.123 seconds.
+2026-12-24T21:24:10.344276378Z 2026-12-24 21:24:10,025 INFO uvicorn.error: Started server process [1]
+2026-12-24T21:24:16.656582173Z 2026-12-24 21:24:16,612 INFO phoenix.db.facilitator: Applied the model cost manifest bundled with Phoenix, generated at 2026-12-18T13:06:20+00:00: 10 models ad
+2026-12-24T21:24:16.782205006Z 2026-12-24 21:24:16,778 INFO phoenix.server.evaluators.services.builtin_sync: Synced 5 builtin evaluators to database
+2026-12-24T21:24:35.419769418Z Arize Phoenix v23.2.0 · AI Observability & Evaluation
+2026-12-24T21:24:35.419863251Z 🚀 Phoenix is up and running — open http://localhost:6006 to get started.
+2026-12-24T21:24:35.427955334Z 2026-12-24 21:24:35,421 INFO uvicorn.error: Application startup complete.
+2026-12-24T21:24:35.444317418Z 2026-12-24 21:24:35,442 INFO uvicorn.error: Uvicorn running on http://0.0.0.0:6006 (Press CTRL+C to quit)
+
+$ kc -n observability logs pod/phoenix-7c7654c45-6pjvr  --timestamps 2>&1 | grep -E 'Migrations completed|Started server|Application startup|cost manifest|builtin evaluators|Uvicorn running|Running migrations|Phoenix' | cut -c1-190
+2026-12-24T21:26:03.723129042Z 🏃‍♀️‍➡️ Running migrations on the database.
+2026-12-24T21:26:03.870747542Z ✅ Migrations completed in 0.142 seconds.
+2026-12-24T21:26:11.921873254Z 2026-12-24 21:26:11,919 INFO uvicorn.error: Started server process [1]
+2026-12-24T21:26:12.121798004Z 2026-12-24 21:26:12,120 INFO phoenix.server.evaluators.services.builtin_sync: Synced 5 builtin evaluators to database
+2026-12-24T21:26:13.243249796Z Arize Phoenix v23.2.0 · AI Observability & Evaluation
+2026-12-24T21:26:13.243382046Z 🚀 Phoenix is up and running — open http://localhost:6006 to get started.
+2026-12-24T21:26:13.250757505Z 2026-12-24 21:26:13,244 INFO uvicorn.error: Application startup complete.
+2026-12-24T21:26:13.254973796Z 2026-12-24 21:26:13,253 INFO uvicorn.error: Uvicorn running on http://0.0.0.0:6006 (Press CTRL+C to quit)
+
+--- 22:28:37: the third start
+
+$ kc -n observability get pods -o json | jq -r '.items[]|select(.metadata.name|test("^phoenix-7c7"))|.status.containerStatuses[0]|"ready=\(.ready) restarts=\(.restartCount) started=\(.state.running.startedAt)"'
+ready=false restarts=2 started=2026-12-24T21:27:33Z
+
+$ kc -n observability logs deploy/phoenix --timestamps 2>&1 | grep -E 'Uvicorn running' | cut -c1-120
+2026-12-24T21:28:13.392000505Z 2026-12-24 21:28:13,391 INFO uvicorn.error: Uvicorn running on http://0.0.0.0:6006 (Press
+
+$ kc -n observability get events -o json | jq -r '.items[]|select(.involvedObject.name|startswith("phoenix-7c7"))|select(.reason=="Killing")|"killed x\(.count), last \(.lastTimestamp[11:19])"'
+killed x3, last 21:28:03
+
+$ curl -s -o /dev/null -w "Phoenix HTTP %{http_code}
+" $PX/v1/projects; kc get applications -n argocd | grep -v "Synced *Healthy"
+Phoenix HTTP 503
+NAME                  SYNC STATUS   HEALTH STATUS
+phoenix               Synced        Progressing
+platform              Synced        Progressing
+
+--- 22:37:55: Phoenix again, later. Nothing was changed in the meantime
+
+$ kc -n observability get pods -o json | jq -r '.items[]|select(.metadata.name|test("^phoenix-"))|.metadata.name as $n|.status.containerStatuses[0]|"\($n) ready=\(.ready) restarts=\(.restartCount) started=\(.state.running.startedAt)"'
+phoenix-7c7654c45-6pjvr ready=true restarts=3 started=2026-12-24T21:29:34Z
+phoenix-evaluators-g76df ready=false restarts=0 started=null
+phoenix-llm-provider-9t6m6 ready=false restarts=0 started=null
+
+$ kc -n observability get pods -o json | jq -r '.items[]|select(.metadata.name|test("^phoenix-"))|.status.conditions[]|select(.type=="Ready")|"Ready=\(.status) since \(.lastTransitionTime)"'
+Ready=True since 2026-12-24T21:30:03Z
+Ready=False since 2026-12-23T21:23:31Z
+Ready=False since 2026-12-23T21:23:25Z
+
+$ kc -n observability logs deploy/phoenix --timestamps 2>&1 | grep -E 'Uvicorn running' | cut -c1-120
+2026-12-24T21:30:03.335148625Z 2026-12-24 21:30:03,333 INFO uvicorn.error: Uvicorn running on http://0.0.0.0:6006 (Press
+
+$ kc get applications -n argocd phoenix platform
+NAME       SYNC STATUS   HEALTH STATUS
+phoenix    Synced        Healthy
+platform   Synced        Healthy
+
+$ tools/px-facts.sh | tee $S/facts-later.txt
+chart 15.0.2, image docker.io/arizephoenix/phoenix:version-23.2.0-nonroot
+server says: x-phoenix-server-version: 23.2.0
+schema revision 0ac7174be711
+projects 9
+traces 2774
+spans 5793
+span_annotations 215
+evaluators 12
+prompts 3
+oldest trace 3e81b5a117c69db3d5401dfc566ac8ef 2026-12-23 21:21:53.095195
+
+$ curl -fsS "$PX/v1/projects/kagent/spans?trace_id=3e81b5a117c69db3d5401dfc566ac8ef&limit=50" | jq -r "[.data[]|select(.context.trace_id==\"3e81b5a117c69db3d5401dfc566ac8ef\")]|\"oldest trace: \(length) spans\""
+oldest trace: 2 spans
+

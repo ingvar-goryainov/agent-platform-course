@@ -1,0 +1,89 @@
+2026-12-24 22:01:05 CET
+L4.2 part A: the offline gate
+
+$ $LABS/L4.2-agentevals-gate/01-setup-cli.sh
+
+[notice] A new release of pip is available: 25.1.1 -> 26.3.1
+[notice] To update, run: <scratch>/l42/.venv-evals/bin/python3.13 -m pip install --upgrade pip
+agentevals, version 0.13.0
+Usage: agentevals run [OPTIONS] TRACE_FILES...
+
+  Evaluate trace file(s) against the configured evaluators.
+
+Options:
+  -e, --eval-set PATH             Path to a golden eval set JSON file (ADK
+                                  EvalSet format).
+  -m, --metric TEXT               Metric(s) to evaluate. Can be specified
+                                  multiple times. Default:
+                                  tool_trajectory_avg_score.
+  -f, --format [jaeger-json|otlp-json]
+                                  Override the trace file format. Auto-
+                                  detected from file contents when omitted.
+  -j, --judge-model TEXT          LLM model for judge-based metrics (default:
+                                  gemini-2.5-flash).
+  -t, --threshold FLOAT           Score threshold for pass/fail.
+  --trajectory-match-type [exact|in_order|any_order]
+                                  Match type for tool_trajectory_avg_score:
+                                  EXACT (default), IN_ORDER, or ANY_ORDER.
+  -o, --output [table|json|summary]
+
+$ python3 --version; git -C src describe --tags; git -C src rev-parse HEAD
+Python 3.13.3
+v0.13.0
+c9f48e41abe9dd13c286b33fc0688cb1ed554aad
+
+$ $LABS/L4.2-agentevals-gate/04-offline-demo.sh
+Trace: 3e289017fe03ffd7c4145316d2eb3d0d
+Invocations: 1
+        Metric                       Score  Status      Per-Invocation  Time    Error
+------  -------------------------  -------  --------  ----------------  ------  -------
+[PASS]  tool_trajectory_avg_score        1  PASSED                   1  7ms
+
+  Performance Metrics:
+    Model: gpt-4.1-mini
+    Counts: 2 LLM calls, 1 tool calls, 1 invocations
+    Overall Latency: min=4.2s, median=4.2s, max=4.2s
+    LLM Latency:     min=1.8s, median=2.1s, max=2.3s
+    Tool Latency:    min=57ms, median=57ms, max=57ms
+    Tokens: 3906 total (3776 prompt + 130 output)
+
+Overall Performance:
+  Traces: 1, LLM Calls: 2, Tool Calls: 1
+  Models: gpt-4.1-mini
+  Latency per Trace: p50=4.2s, p95=4.2s, p99=4.2s
+  Total Tokens: 3906 (3776 prompt + 130 output)
+  Avg per Trace: 3776 prompt, 130 output
+
+exit: 0
+Trace: 3e289017fe03ffd7c4145316d2eb3d0d
+Invocations: 1
+        Metric                       Score  Status      Per-Invocation  Time    Error
+------  -------------------------  -------  --------  ----------------  ------  -------
+[FAIL]  tool_trajectory_avg_score        0  FAILED                   0  6ms
+  Invocation 1 trajectory mismatch:
+    Expected:
+      - helm_list_releases_RENAMED({})
+    Actual:
+      - helm_list_releases({})
+
+
+  Performance Metrics:
+    Model: gpt-4.1-mini
+    Counts: 2 LLM calls, 1 tool calls, 1 invocations
+    Overall Latency: min=4.2s, median=4.2s, max=4.2s
+    LLM Latency:     min=1.8s, median=2.1s, max=2.3s
+    Tool Latency:    min=57ms, median=57ms, max=57ms
+    Tokens: 3906 total (3776 prompt + 130 output)
+
+Overall Performance:
+  Traces: 1, LLM Calls: 2, Tool Calls: 1
+  Models: gpt-4.1-mini
+  Latency per Trace: p50=4.2s, p95=4.2s, p99=4.2s
+  Total Tokens: 3906 (3776 prompt + 130 output)
+  Avg per Trace: 3776 prompt, 130 output
+
+exit: 1   (expected 1)
+
+$ jq -c '.eval_cases[0].conversation[0]|{question:.user_content.parts[0].text, expected_tools:[.intermediate_data.tool_uses[]|{name,args}]}' src/samples/eval_set_helm.json
+{"question":"list all Helm releases","expected_tools":[{"name":"helm_list_releases","args":{}}]}
+

@@ -1,0 +1,32 @@
+# Broken on purpose (b): two concurrent nodes write the state key label.
+# A changed copy of course/harness/workflow-agent/examples/llm-router.yaml (dimetron/kagent@5e0ffea3, Apache-2.0).
+apiVersion: adk.declarative/v0.2
+kind: AgentSystem
+
+agents:
+  - name: llm_router
+    agent_class: Workflow
+    description: Two classifiers run side by side and write the same state key
+    nodes:
+      - id: classify
+        type: llm
+        model: reviewer
+        output_key: label
+        instruction: |
+          Answer with EXACTLY one word, lowercase: question, exclamation, or statement.
+      - id: classify_again
+        type: llm
+        model: reviewer
+        output_key: label
+        instruction: |
+          Is the message a question, an exclamation or a statement? Answer with one word.
+      - { id: gather, type: join }
+      - id: report
+        type: cel
+        output: "'label: ' + state.label"
+    edges:
+      - { from: START, to: classify }
+      - { from: START, to: classify_again }
+      - { from: classify, to: gather }
+      - { from: classify_again, to: gather }
+      - { from: gather, to: report }

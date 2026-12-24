@@ -1,0 +1,108 @@
+2026-12-24 21:53:05 CET
+Drill 4: a key the gateway does not know. Diagnosed from the trace alone; the client's output was read afterwards.
+
+$ tools/healthy.sh 60
+healthy after 1 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+$ tools/drill.sh 4-wrong-key.yaml agent/zz-drill-wrongkey "^Ready=True" 120
+21:53:06 apply 4-wrong-key.yaml
+secret/zz-drill-wrong-key created
+modelconfig.api.kagent.dev/zz-drill-wrongkey created
+agent.api.kagent.dev/zz-drill-wrongkey created
+--- after 0 s
+Accepted=True  Accepted: Agent explicitly selects its template and harness
+EgressPoliciesApplied=True  Applied: All requested egress grants are admitted
+ResolvedRefs=True  Resolved: All runtime references resolved
+Compatible=True  Compatible: Resolved configuration is compatible with the Harness
+Ready=False  ActorTemplatePending: waiting for the ActorTemplate golden snapshot
+--- after 10 s
+Accepted=True  Accepted: Agent explicitly selects its template and harness
+EgressPoliciesApplied=True  Applied: All requested egress grants are admitted
+ResolvedRefs=True  Resolved: All runtime references resolved
+Compatible=True  Compatible: Resolved configuration is compatible with the Harness
+Ready=True  Ready: ActorTemplate golden snapshot is ready
+=== first signal after 10 s
+
+One turn ('Say hello') on my own Session 01a2a9d4-60fb-7ab5-88fb-4ae759ab8c00 ended after 2 s. Its output was put aside unread.
+
+The trace was complete in Phoenix at most 5 s after the turn ended.
+
+$ tools/spans.sh 01a2a9d4-60fb-7ab5-88fb-4ae759ab8c00
+trace 138fb8e36bf42c7423218914185b016d
+20:53:18.362  1063 ms  lf.a2a.v1.A2AService/SendStreamingMessage  status=UNSET
+20:53:18.391  1009 ms  lf.a2a.v1.A2AService/SendStreamingMessage  status=UNSET
+20:53:18.949  433 ms  lf.a2a.v1.A2AService/SendStreamingMessage  status=UNSET
+20:53:18.950  416 ms  a2a.request  status=UNSET
+20:53:19.138  132 ms  invoke_agent zz_drill_wrongkey  status=UNSET
+20:53:19.139  126 ms  generate_content deepseek-v4.1-flash:cloud  status=UNSET
+      llm.finish_reason=error
+      llm.output_messages.0.message.finish_reason=error
+      gen_ai.response.finish_reasons=["error"]
+      gen_ai.request.model=deepseek-v4.1-flash:cloud
+20:53:19.141  123 ms  HTTP POST  status=ERROR
+      error.type=401
+      http.response.status_code=401
+20:53:19.244  11 ms  POST /v1/chat/completions  status=ERROR
+      error.type=APIKeyAuth
+      http.response.status_code=401
+      status_message=api key authentication failure: invalid credentials
+
+$ tools/spans.sh 01a2a9d4-60fb-7ab5-88fb-4ae759ab8c00 json | jq '.[]|select(.name|startswith("POST /v1"))|{name,status_code,status_message,attributes:(.attributes|with_entries(select(.key|test("^(http|error|gen_ai|agw|url|route|gateway|listener|reason|llm)"))))}'
+{
+  "name": "POST /v1/chat/completions",
+  "status_code": "ERROR",
+  "status_message": "api key authentication failure: invalid credentials",
+  "attributes": {
+    "listener": "llm",
+    "error.type": "APIKeyAuth",
+    "reason": "APIKeyAuth",
+    "url.scheme": "http",
+    "url.path": "/v1/chat/completions",
+    "route": "internal/llm:request",
+    "http.response.status_code": 401,
+    "http.request.method": "POST",
+    "gateway": "agentgateway-system/agentgateway-proxy"
+  }
+}
+
+DIAGNOSIS FROM THE TRACE, written before the client's output was opened:
+error type APIKeyAuth, HTTP 401, on the gateway's own span 'POST /v1/chat/completions' (11 ms), message 'api key authentication failure: invalid credentials'. The agent's 'generate_content' (126 ms) ended with finish reason 'error'. Provider: none. The trace has no span for a call from the gateway to a provider, so the gateway refused the request and no provider saw it. The wrong key is therefore the agent's virtual key for the gateway (the ModelConfig's Secret), not the provider key.
+
+$ cat $S/d4.client
+llm error response (code STREAM_ERROR): "OpenAI API error: 401 Unauthorized"
+Error: session task 01a2a9d4-65e6-73cf-b3d1-a091dbe9648e ended in TASK_STATE_FAILED
+exit code: 1
+
+$ conds zz-drill-wrongkey
+Accepted=True  Accepted: Agent explicitly selects its template and harness
+EgressPoliciesApplied=True  Applied: All requested egress grants are admitted
+ResolvedRefs=True  Resolved: All runtime references resolved
+Compatible=True  Compatible: Resolved configuration is compatible with the Harness
+Ready=True  Ready: ActorTemplate golden snapshot is ready
+
+--- The fix, tried on the drill's own ModelConfig: the Secret, key and model that default-model-config uses (names only)
+
+$ kc -n kagent get modelconfig default-model-config -o jsonpath='{.spec.apiKeySecret} {.spec.apiKeySecretKey} {.spec.model}{"\n"}'
+agentgateway-virtual-keys default claude-haiku-5-5
+
+$ read s k m <<<"$(kc -n kagent get modelconfig default-model-config -o jsonpath='{.spec.apiKeySecret} {.spec.apiKeySecretKey} {.spec.model}')"; kc -n kagent patch modelconfig zz-drill-wrongkey --type merge -p '{"spec":{"apiKeySecret":"'$s'","apiKeySecretKey":"'$k'","model":"'$m'"}}'
+modelconfig.api.kagent.dev/zz-drill-wrongkey patched
+
+$ for i in $(seq 1 30); do conds zz-drill-wrongkey | grep -q "^Ready=True" && break; sleep 2; done; conds zz-drill-wrongkey | grep ^Ready
+Ready=True  Ready: ActorTemplate golden snapshot is ready
+
+$ say 01a2a9d5-01ad-7855-bc46-4d0075d28a05 'Say hello'
+Hello!
+
+$ kag agent session delete 01a2a9d4-60fb-7ab5-88fb-4ae759ab8c00 | grep DELETED; kag agent session delete 01a2a9d5-01ad-7855-bc46-4d0075d28a05 | grep DELETED
+| 01a2a9d4-60fb-7ab5-88fb-4ae759ab8c00 | kagent/zz-drill-wrongkey | DELETED | 2026-12-24T20:53:17Z |
+| 01a2a9d5-01ad-7855-bc46-4d0075d28a05 | kagent/zz-drill-wrongkey | DELETED | 2026-12-24T20:53:58Z |
+
+$ kc delete -f $LABS/L4.3-fault-injection/drills/4-wrong-key.yaml
+secret "zz-drill-wrong-key" deleted from kagent namespace
+modelconfig.api.kagent.dev "zz-drill-wrongkey" deleted from kagent namespace
+agent.api.kagent.dev "zz-drill-wrongkey" deleted from kagent namespace
+
+$ tools/healthy.sh 100
+healthy after 0 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+

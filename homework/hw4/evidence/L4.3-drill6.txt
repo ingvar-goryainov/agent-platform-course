@@ -1,0 +1,35 @@
+2026-12-24 21:55:27 CET
+Drill 6: a Harness whose image digest does not exist
+
+$ tools/healthy.sh 60
+healthy after 0 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+$ tools/drill.sh 6-bad-image-digest.yaml agent/zz-drill-digest 'could not pull image'
+21:55:27 apply 6-bad-image-digest.yaml
+harness.api.kagent.dev/zz-drill-digest created
+agent.api.kagent.dev/zz-drill-digest created
+--- after 0 s
+Accepted=True  Accepted: Agent explicitly selects its template and harness
+EgressPoliciesApplied=True  Applied: All requested egress grants are admitted
+ResolvedRefs=True  Resolved: All runtime references resolved
+Compatible=True  Compatible: Resolved configuration is compatible with the Harness
+Ready=False  ActorTemplatePending: waiting for the ActorTemplate golden snapshot
+--- after 8 s
+Accepted=True  Accepted: Agent explicitly selects its template and harness
+EgressPoliciesApplied=True  Applied: All requested egress grants are admitted
+ResolvedRefs=True  Resolved: All runtime references resolved
+Compatible=True  Compatible: Resolved configuration is compatible with the Harness
+Ready=False  ActorTemplateRetrying: golden build failed (GoldenActorCrashed): could not pull image ghcr.io/dimetron/agent-platform-course/workflow-agent@sha256:0000000000000000000000000000000000000000000000000000000000000000, retry 1 at 2026-12-24T20:55:52Z
+=== first signal after 8 s
+
+$ kc -n kagent get agent/zz-drill-digest
+NAME              READY   AGE
+zz-drill-digest   False   8s
+
+$ kc delete -f $LABS/L4.3-fault-injection/drills/6-bad-image-digest.yaml
+harness.api.kagent.dev "zz-drill-digest" deleted from kagent namespace
+agent.api.kagent.dev "zz-drill-digest" deleted from kagent namespace
+
+$ tools/healthy.sh 120
+healthy after 56 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+

@@ -1,0 +1,30 @@
+2026-12-24 21:54:16 CET
+Drill 5: a workflow document with an edge to a node that does not exist
+
+$ tools/healthy.sh 60
+healthy after 1 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+$ poll
+agent.api.kagent.dev/zz-drill-document created
+status after 0 s: Ready=False  ActorTemplatePending: waiting for the ActorTemplate golden snapshot
+worker log after 20 s: [pod/kagent-default-7965d96fb5-thzdn/worker] {"labels":{"ate.actor.container.name":"kagent","ate.actor.name":"b7c3f0e5-90bd-4064-838d-fc4ecd284ecc","ate.actor.uid":"80269563-bb26-475c-acf5-04e503901aa6","ate.atespace":"kagent","ate.template.atespace":"kagent","ate.template.name":"zz-drill-document-1009ee80c9b3"},"message":"  agents[0].edges[0].to: unknown node \"nowhere\"","time":"2026-12-24T20:54:35.919085377Z"}
+status after 49 s: Ready=False  ActorTemplateRetrying: golden build failed (GoldenActorCrashed), retry 1 at 2026-12-24T20:55:23Z
+status after 68 s: Ready=False  ActorTemplatePending: rebuilding after golden failure, retry 1; waiting for the ActorTemplate golden snapshot
+
+$ conds zz-drill-document
+Accepted=True  Accepted: Agent explicitly selects its template and harness
+EgressPoliciesApplied=True  Applied: All requested egress grants are admitted
+ResolvedRefs=True  Resolved: All runtime references resolved
+Compatible=True  Compatible: Resolved configuration is compatible with the Harness
+Ready=False  ActorTemplatePending: rebuilding after golden failure, retry 1; waiting for the ActorTemplate golden snapshot
+
+$ kc -n kagent describe agent zz-drill-document | grep -c 'unknown node'
+0
+exit code: 1
+
+$ kc delete -f $LABS/L4.3-fault-injection/drills/5-bad-document.yaml
+agent.api.kagent.dev "zz-drill-document" deleted from kagent namespace
+
+$ tools/healthy.sh 100
+healthy after 0 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+

@@ -1,0 +1,115 @@
+2026-12-24 22:00:02 CET
+L4.1 step 8: message content capture off, then on again, through the cluster's Gitea
+
+--- before: capture is on
+
+$ tools/marker.sh pelicanbefore
+Session 01a2a9da-93b8-7565-9d80-5de3d6b7259d
+answer: Sure, pelicanbefore.
+spans in the trace: 21;  attributes that contain 'pelicanbefore':
+   1   POST /v1/chat/completions  gen_ai.input.messages
+   1   POST /v1/chat/completions  gen_ai.output.messages
+   1   generate_content claude-haiku-5-5  gen_ai.input.messages
+   1   generate_content claude-haiku-5-5  gen_ai.output.messages
+   1   generate_content claude-haiku-5-5  llm.input_messages.1.message.content
+   1   generate_content claude-haiku-5-5  llm.output_messages.0.message.content
+events, status messages or names that contain it: 0
+token counts still there: 2953 in, 14 out
+
+--- capture off: the change, pushed to the cluster's Gitea from a scratch copy of course/platform
+
+$ diff -r -U1 ~/agent-platform-course/course/platform/apps <scratch>/plat/course/platform/apps | grep '^[+-]'; diff -r -U1 ~/agent-platform-course/course/platform/components <scratch>/plat/course/platform/components | grep '^[+-]'
+--- ~/agent-platform-course/course/platform/apps/templates/wave6-kagent-gateway.yaml	2026-12-22 11:54:19
++++ <scratch>/plat/course/platform/apps/templates/wave6-kagent-gateway.yaml	2026-12-24 22:00:46
+-              captureContent: true
++              captureContent: false
+--- ~/agent-platform-course/course/platform/components/agentgateway/templates/tracing.yaml	2026-12-22 11:54:19
++++ <scratch>/plat/course/platform/components/agentgateway/templates/tracing.yaml	2026-12-24 22:00:46
+-      attributes:
+-        add:
+-          - { name: gen_ai.input.messages, expression: "llm.prompt" }
+-          - { name: gen_ai.output.messages, expression: "llm.completion" }
+
+$ cd <scratch>/plat/course/platform && task push 2>&1
+task: [push] CLUSTER=platform ./bootstrap/push-to-gitea.sh
+pushed the working tree to http://gitea.gitea.svc.cluster.local:3000/platform/platform.git (main)
+
+$ tools/wait-push.sh
+Gitea main: 77daafb3c8de70d91adb0f602bd01fa2b6941de1
+all Applications that read Gitea are on it after 323 s
+healthy after 1 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+total: 329 s
+
+$ kc -n agentgateway-system get agentgatewaypolicy tracing -o json | jq -c '.spec.frontend.tracing|{attributes}'
+{"attributes":null}
+
+$ tools/marker.sh otteroff
+Session 01a2a9e0-a131-7e97-9eb8-cc52ec0de278
+answer: Sorry, I can't include "otteroff" in a sentence without using tools, and I've been asked not to use any, so I'll pass on that one.
+spans in the trace: 21;  attributes that contain 'otteroff':
+events, status messages or names that contain it: 0
+token counts still there: 2950 in, 48 out
+
+$ $DEMOS/D2-phoenix-evaluators/scores.sh 01a2a9e0-a131-7e97-9eb8-cc52ec0de278
+trace 55612f26873e9bc008c0d5460c6b486f
+  code  answer_substance = false   on: generate_content claude-haiku-5-5
+  code  model_call_outcome = ok   on: POST /v1/chat/completions
+  code  session_turn_integrity = false   on: generate_content claude-haiku-5-5
+
+--- a Session created before the change, one more turn while capture is off
+
+$ say 01a2a9da-93b8-7565-9d80-5de3d6b7259d 'Do not use tools. Name a colour and the word herononold.'
+Sure, pelicanbefore.
+
+Blue, herononold.
+
+$ tools/spans.sh 01a2a9da-93b8-7565-9d80-5de3d6b7259d json | jq -rs 'add|.[]|.name as $n|.attributes|to_entries[]|select(.value|tostring|ascii_downcase|contains("herononold"))|"  \($n)  \(.key)"' | sort | uniq -c
+   1   generate_content claude-haiku-5-5  gen_ai.input.messages
+   1   generate_content claude-haiku-5-5  gen_ai.output.messages
+   1   generate_content claude-haiku-5-5  llm.input_messages.3.message.content
+   1   generate_content claude-haiku-5-5  llm.output_messages.0.message.content
+
+--- capture on again: the scratch copy is made anew from the commit in my checkout
+
+$ diff -r ~/agent-platform-course/course/platform <scratch>/plat/course/platform && echo 'the copy equals the checkout'
+Only in ~/agent-platform-course/course/platform: .env
+exit code: 1
+
+$ cd <scratch>/plat/course/platform && task push 2>&1
+task: [push] CLUSTER=platform ./bootstrap/push-to-gitea.sh
+pushed the working tree to http://gitea.gitea.svc.cluster.local:3000/platform/platform.git (main)
+
+$ tools/wait-push.sh
+Gitea main: 7938c51956312e8afc02286e0971291d4ede245c
+all Applications that read Gitea are on it after 396 s
+healthy after 1 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+total: 402 s
+
+$ kc -n agentgateway-system get agentgatewaypolicy tracing -o json | jq -c '.spec.frontend.tracing.attributes.add|map(.name)'
+["gen_ai.input.messages","gen_ai.output.messages"]
+
+$ tools/marker.sh badgerafter
+Session 01a2a9e7-f951-7bd9-b6af-70865481f57a
+answer: Here is one short sentence with the word: badgerafter.
+spans in the trace: 19;  attributes that contain 'badgerafter':
+   1   generate_content claude-haiku-5-5  gen_ai.input.messages
+   1   generate_content claude-haiku-5-5  gen_ai.output.messages
+   1   generate_content claude-haiku-5-5  llm.input_messages.1.message.content
+   1   generate_content claude-haiku-5-5  llm.output_messages.0.message.content
+events, status messages or names that contain it: 0
+token counts still there: 2951 in, 20 out
+
+$ tools/gitea-cmp.sh
+Gitea holds exactly the 161 files of the checkout
+
+--- the same trace, read again: the first reading had 19 spans, without the gateway's two
+
+$ tools/spans.sh 01a2a9e7-f951-7bd9-b6af-70865481f57a json | jq -r '"\(length) spans", (.[]|.name as $n|.attributes|to_entries[]|select(.value|tostring|ascii_downcase|contains("badgerafter"))|"  \($n)  \(.key)")' | sort | uniq -c
+   1   POST /v1/chat/completions  gen_ai.input.messages
+   1   POST /v1/chat/completions  gen_ai.output.messages
+   1   generate_content claude-haiku-5-5  gen_ai.input.messages
+   1   generate_content claude-haiku-5-5  gen_ai.output.messages
+   1   generate_content claude-haiku-5-5  llm.input_messages.1.message.content
+   1   generate_content claude-haiku-5-5  llm.output_messages.0.message.content
+   1 21 spans
+

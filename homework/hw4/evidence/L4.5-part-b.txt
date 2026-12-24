@@ -1,0 +1,97 @@
+2026-12-24 22:15:00 CET
+L4.5 part B, on the Platform's own Harness workflow and Agent llm-router (no image built, no registry)
+
+$ tools/healthy.sh 60
+healthy after 1 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+$ kc -n kagent get harness workflow -o json | jq -c '{byo:.spec.byo,image:.spec.workload.image,env:[.spec.env[]?.name]}'; jq -r '.harnesses.workflowAgent.image' ~/agent-platform-course/course/platform/platform-lock.json
+{"byo":{},"image":"ghcr.io/dimetron/agent-platform-course/workflow-agent@sha256:4a985bbf3c87af1a7689bd84990ed56a86a8216726ed865906a9526091567dfc","env":["WORKFLOW_ENABLE_BASH"]}
+ghcr.io/dimetron/agent-platform-course/workflow-agent@sha256:4a985bbf3c87af1a7689bd84990ed56a86a8216726ed865906a9526091567dfc
+
+$ for a in llm-router writer-critics; do echo "$a: $(conds $a | cut -d" " -f1 | paste -sd" " -)"; done
+llm-router: Accepted=True EgressPoliciesApplied=True ResolvedRefs=True Compatible=True Ready=True
+writer-critics: Accepted=True EgressPoliciesApplied=True ResolvedRefs=True Compatible=True Ready=True
+
+--- step 1 and 2: three messages of the L4.6 dataset, one Session
+
+$ say 01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295 'Where is the nearest train station?'
+question
+I don't know where you are, so I can't identify the nearest train station. If you tell me your city or neighborhood, I can point you to nearby stations, or you can check Google Maps or your local transit app for the closest one to your current location.
+
+$ say 01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295 'This is absolutely amazing!'
+exclamation
+That sounds like a wonderful moment, and I'm glad you're feeling so excited about it!
+
+$ say 01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295 'Kubernetes schedules pods onto nodes.'
+statement
+The kube-scheduler picks each pod's node based on resource requests, affinity rules, and taints and tolerations, and the kubelet on that node then runs the pod's containers.
+
+$ kc -n kagent logs deploy/kagent-default --all-pods --all-containers --since=3m | grep 'workflow document' | tail -1 | jq -r '.message' 2>/dev/null || kc -n kagent logs deploy/kagent-default --all-pods --all-containers --since=3m | grep 'workflow document' | tail -1
+[pod/kagent-default-7965d96fb5-8sbfz/worker] {"bytes":3784,"labels":{"ate.actor.container.name":"kagent","ate.actor.name":"session-01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295","ate.actor.uid":"5f38484d-e21b-438e-b900-3dbab389a992","ate.atespace":"kagent","ate.template.atespace":"kagent","ate.template.name":"llm-router-7785515cef6e"},"level":"INFO","msg":"workflow document","sha256":"13e925c79e3af84870db5d7966003e2eb82fb5e73cd41a8870257f7ffc84eebd","source":"agent instruction (AgentTemplate systemPrompt or systemPromptFrom)","time":"2026-12-24T21:15:09.963609253Z"}
+
+$ kc -n kagent get agent llm-router -o jsonpath='{.spec.template.inline.systemPrompt}' | shasum -a 256; kc -n kagent get agent llm-router -o jsonpath='{.spec.template.inline.systemPrompt}' | grep -c .
+13e925c79e3af84870db5d7966003e2eb82fb5e73cd41a8870257f7ffc84eebd  -
+80
+
+--- step 5: suspend and resume
+
+$ t=$(date +%s); for i in $(seq 1 60); do s=$(actors | grep session-01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295 | awk '{print $4}'); [ "$s" = ACTOR_STATE_SUSPENDED ] && break; sleep 1; done; echo "$s, $(( $(date +%s)-t )) s after I started to look"
+ACTOR_STATE_SUSPENDED, 0 s after I started to look
+
+$ t=$(date +%s); say 01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295 'I had coffee this morning.'; echo "answered after $(( $(date +%s)-t )) s"; actors | grep session-01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295
+statement
+Coffee is one of the most widely consumed beverages in the world, and its caffeine can take about 30 to 60 minutes to reach peak levels in your bloodstream.
+answered after 4 s
+kagent     session-01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295   kagent/llm-router-7785515cef6e   ACTOR_STATE_SUSPENDING   kagent/kagent-default-7965d96fb5-8sbfz   10.244.0.88   16        13s
+
+--- step 3: the traces of this Session in Phoenix
+
+$ tools/spans.sh 01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295 json | jq -rs 'add|group_by(.context.trace_id)|sort_by(.[0].start_time)|.[]|"trace \(.[0].context.trace_id): " + (sort_by(.start_time)|map(select(.name|test("invoke_|generate_content|POST /v1"))|.name)|join(" > "))'
+trace fb61eb67b87cb8b3ac8bd1dfcaaaf2e4: invoke_workflow llm_router > invoke_agent classify > generate_content claude-haiku-5-5 > invoke_node route > invoke_agent answer_question > generate_content claude-haiku-5-5
+trace 51ac09106e4e945bea50cc95cfaad20b: invoke_workflow llm_router > invoke_agent classify > generate_content claude-haiku-5-5 > invoke_node route > invoke_agent react_exclamation > generate_content claude-haiku-5-5
+trace bdd38f868477f86f80fd079996b4b118: invoke_workflow llm_router > invoke_agent classify > generate_content claude-haiku-5-5 > invoke_node route > invoke_agent comment_statement > generate_content claude-haiku-5-5
+trace 0b14b363ba50b9e14d4b7898ed840ccf: invoke_workflow llm_router > invoke_agent classify > generate_content claude-haiku-5-5 > invoke_node route > invoke_agent comment_statement > generate_content claude-haiku-5-5
+
+--- are the gateway's spans in these traces? read again more than a minute later
+
+$ tools/spans.sh 01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295 json | jq -rs 'add|"\([.[]|select(.name=="POST /v1/chat/completions")]|length) gateway spans in \(map(.context.trace_id)|unique|length) traces"'
+0 gateway spans in 4 traces
+
+--- step 4: a broken document on a throwaway Agent (L4.5/broken-agent.yaml)
+
+$ poll
+agent.api.kagent.dev/zz-l45-converging created
+worker log after 4 s:
+build workflow: failed to build agent "llm_router": non-JoinNode fan-in is not yet supported: node "polish" has 2 unconditional incoming edges; use a JoinNode to converge branches
+Ready=False  ActorTemplatePending: waiting for the ActorTemplate golden snapshot
+
+$ kc delete -f L4.5/broken-agent.yaml
+agent.api.kagent.dev "zz-l45-converging" deleted from kagent namespace
+
+$ tools/healthy.sh 100
+healthy after 59 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+--- the gateway's spans of the same minute are in traces of their own
+
+$ curl -fsS "$PX/v1/projects/kagent/spans?start_time=2026-12-24T21:15:00Z&end_time=2026-12-24T21:15:40Z&limit=1000" | jq -r '.data|map(select(.name=="POST /v1/chat/completions"))|sort_by(.start_time)[]|"\(.start_time[11:19]) trace \(.context.trace_id) parent \(.parent_id // "none") tokens in \(.attributes["gen_ai.usage.input_tokens"])"'
+21:15:04 trace 7e7bd0b8cfe8925957e5cc2c210cca47 parent none tokens in 126
+21:15:05 trace dc2d3d69104457c9ec1ad9fab48d3361 parent none tokens in 56
+21:15:07 trace 54df246a78e665abde831c985cf1ae0a parent none tokens in 126
+21:15:08 trace 14722d171c7b7e2a90caa8221f2938ef parent none tokens in 59
+21:15:10 trace c82b75e19a8f3ddefc5ece8f86b1a524 parent none tokens in 133
+21:15:10 trace f1636121c21057dd3e79c9900ffc94a7 parent none tokens in null
+21:15:10 trace 9bbfc4affc2013234e28d395bd6a9e9f parent none tokens in null
+21:15:10 trace c5b08561582e1118c4fc13e70f4de0d7 parent none tokens in 68
+21:15:14 trace cfdd15a3d47a61686589d25a676a3b01 parent none tokens in 125
+21:15:15 trace a3d17ecc51cb32bd5a6ef5dc4fbb3eb3 parent none tokens in 60
+21:15:20 trace 581af54dedab672f725cfef258190e98 parent none tokens in null
+21:15:21 trace 8e0cbf46b198e7cd54369bd648357c98 parent none tokens in null
+
+--- the scores of the first turn: the classifier's one-word label is scored as if it were an answer
+
+$ T=$(curl -s $PX/v1/sessions/01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295 | jq -r '.data.traces[].trace_id' | grep fb61eb67); q=$(curl -s "$PX/v1/projects/kagent/spans?trace_id=$T&limit=1000" | jq -r --arg t $T '.data[]|select(.context.trace_id==$t)|"&span_ids="+.context.span_id' | tr -d '\n'); curl -s "$PX/v1/projects/kagent/span_annotations?limit=1000$q" | jq -r '.data[]|"\(.span_id) \(.name)=\(.result.label)"' | sort
+2f940bb474327cb1 answer_substance=false
+2f940bb474327cb1 session_turn_integrity=true
+e11802728609fd3a answer_substance=true
+e11802728609fd3a session_turn_integrity=true
+

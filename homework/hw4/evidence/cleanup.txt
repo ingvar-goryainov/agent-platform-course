@@ -1,0 +1,135 @@
+2026-12-24 22:38:21 CET
+Cleanup after the Day 4 labs, and the comparison with the baseline saved before the first lab
+
+--- my own six Sessions; the 14 older ones stay
+
+$ kag agent session delete 01a2a9d8-a786-75a0-9166-12554226f406
++--------------------------------------+------------------+---------+----------------------+
+| ID                                   | AGENT            | STATE   | CREATED              |
++--------------------------------------+------------------+---------+----------------------+
+| 01a2a9d8-a786-75a0-9166-12554226f406 | kagent/k8s-agent | DELETED | 2026-12-24T20:57:57Z |
++--------------------------------------+------------------+---------+----------------------+
+
+$ kag agent session delete 01a2a9da-0c04-7390-899c-c60f7023c832
++--------------------------------------+------------------+---------+----------------------+
+| ID                                   | AGENT            | STATE   | CREATED              |
++--------------------------------------+------------------+---------+----------------------+
+| 01a2a9da-0c04-7390-899c-c60f7023c832 | kagent/k8s-agent | DELETED | 2026-12-24T20:59:29Z |
++--------------------------------------+------------------+---------+----------------------+
+
+$ kag agent session delete 01a2a9da-93b8-7565-9d80-5de3d6b7259d
++--------------------------------------+------------------+---------+----------------------+
+| ID                                   | AGENT            | STATE   | CREATED              |
++--------------------------------------+------------------+---------+----------------------+
+| 01a2a9da-93b8-7565-9d80-5de3d6b7259d | kagent/k8s-agent | DELETED | 2026-12-24T21:00:03Z |
++--------------------------------------+------------------+---------+----------------------+
+
+$ kag agent session delete 01a2a9e0-a131-7e97-9eb8-cc52ec0de278
++--------------------------------------+------------------+---------+----------------------+
+| ID                                   | AGENT            | STATE   | CREATED              |
++--------------------------------------+------------------+---------+----------------------+
+| 01a2a9e0-a131-7e97-9eb8-cc52ec0de278 | kagent/k8s-agent | DELETED | 2026-12-24T21:06:40Z |
++--------------------------------------+------------------+---------+----------------------+
+
+$ kag agent session delete 01a2a9e7-f951-7bd9-b6af-70865481f57a
++--------------------------------------+------------------+---------+----------------------+
+| ID                                   | AGENT            | STATE   | CREATED              |
++--------------------------------------+------------------+---------+----------------------+
+| 01a2a9e7-f951-7bd9-b6af-70865481f57a | kagent/k8s-agent | DELETED | 2026-12-24T21:14:41Z |
++--------------------------------------+------------------+---------+----------------------+
+
+$ kag agent session delete 01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295
++--------------------------------------+-------------------+---------+----------------------+
+| ID                                   | AGENT             | STATE   | CREATED              |
++--------------------------------------+-------------------+---------+----------------------+
+| 01a2a9e8-49ae-7c0a-a8d1-1cdd12e6e295 | kagent/llm-router | DELETED | 2026-12-24T21:15:02Z |
++--------------------------------------+-------------------+---------+----------------------+
+
+$ tools/healthy.sh 90
+healthy after 1 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+--- leftovers of the drills and throwaway Agents
+
+$ for k in agents modelconfigs harnesses secrets configmaps pods; do kc get $k -A --no-headers 2>/dev/null; done | grep -c zz-; kc -n argocd get applications --no-headers | grep -c zz-
+0
+0
+exit code: 1
+
+$ kc get agents -n kagent
+NAME             READY   AGE
+agent-builder    True    24h
+claude           True    24h
+e2e-hello        True    23h
+evals-agent      True    24h
+hello            True    24h
+k8s-agent        True    24h
+llm-router       True    24h
+writer-critics   True    24h
+
+--- baseline (<) against now (>); no output means no difference
+
+$ tools/state.sh $S/after >/dev/null; for f in $S/base/*.txt; do b=$(basename $f); echo "## $b"; diff $f $S/after/$b; done; true
+## actors.txt
+## actortemplates.txt
+9a10
+> kagent k8s-agent-d14892265a81
+## apps.txt
+18c18
+< phoenix	15.0.1	Synced	Healthy
+---
+> phoenix	15.0.2	Synced	Healthy
+## evaluators.txt
+## gw.txt
+## images.txt
+7a8
+> docker.io/arizephoenix/phoenix version-23.2.0-nonroot
+## kagent.txt
+## netpol.txt
+## ns.txt
+## phoenix.txt
+1c1
+< docker.io/arizephoenix/phoenix:version-23.1.0-nonroot
+---
+> docker.io/arizephoenix/phoenix:version-23.2.0-nonroot
+## secrets.txt
+## sessions.txt
+## workloads.txt
+
+--- content capture in the cluster and in Git
+
+$ grep -n captureContent $PLAT/apps/templates/wave6-kagent-gateway.yaml; kc -n argocd get application kagent -o yaml | grep -i captureContent
+41:          # on localhost. For daily use with sensitive data set captureContent to false.
+47:              captureContent: true
+      (annotation with the whole Application spec, cut here)
+              captureContent: true
+                captureContent: true
+                captureContent: false
+                captureContent: true
+                    captureContent: true
+                  captureContent: true
+                  captureContent: true
+
+$ kc -n agentgateway-system get agentgatewaypolicies -o yaml | grep -nE 'gen_ai\.(input|output)\.messages|gen_ai\.(prompt|completion)' | cut -c1-140
+65:            name: gen_ai.input.messages
+67:            name: gen_ai.output.messages
+
+--- Gitea against my checkout: one line differs, the Phoenix version
+
+$ tools/gitea-cmp.sh
+120c120
+< 2798e29a1b6b5548bf872faa6533ecbb1ed827da  platform-lock.json
+---
+> 4013d1bf2503b32228a8c136ab7df67d357d722a  platform-lock.json
+exit code: 1
+
+$ pod=$(kc get pod -n gitea -l app=gitea -o jsonpath='{.items[0].metadata.name}'); diff $PLAT/platform-lock.json <(kc exec -n gitea $pod -- git -c safe.directory='*' -C /var/lib/gitea/git/repositories/platform/platform.git show main:platform-lock.json)
+39c39
+<     "phoenix":         { "repo": "registry-1.docker.io/arizephoenix", "chart": "phoenix-helm",      "version": "15.0.1", "appVersion": "23.1.0", "ociDigest": "sha256:69e89cd590abb3b522ef31c939fb26813656cf509495a1db3e49edcefd3df8bd" },
+---
+>     "phoenix":         { "repo": "registry-1.docker.io/arizephoenix", "chart": "phoenix-helm",      "version": "15.0.2", "appVersion": "23.2.0", "ociDigest": "sha256:6ade47ad392d9615ec48318bca2b52017653d2c214da940c6024203d38eb4dc5" },
+exit code: 1
+
+$ git -C $REPO status --short; git -C $REPO diff --stat HEAD -- course/ | wc -l
+?? homework/hw4/
+       0
+

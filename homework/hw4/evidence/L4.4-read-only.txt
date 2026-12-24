@@ -1,0 +1,116 @@
+2026-12-24 22:08:10 CET
+L4.4 steps 1, 4 and 5: read only
+
+$ jq -r '.charts|to_entries[]|"\(.key) \(.value.version) \(if .value.ociDigest then "ociDigest" elif .value.sha256 then "sha256" else "-" end)"' ~/agent-platform-course/course/platform/platform-lock.json | column -t
+kagentCrds          1.0.2    ociDigest
+kagent              1.0.2    ociDigest
+substrateCrds       1.0.1    ociDigest
+substratePodcert    1.0.1    ociDigest
+substrateAtelet     1.0.1    ociDigest
+substrate           1.0.1    ociDigest
+agentgatewayCrds    v1.8.1   ociDigest
+agentgateway        v1.8.1   ociDigest
+cnpg                0.29.2   -
+certManager         v1.21.4  -
+clickhouseOperator  0.0.8    -
+langfuse            2.3.2    -
+otelCollector       0.184.3  -
+tailscaleOperator   1.106.4  -
+phoenix             15.0.1   ociDigest
+istioBase           1.32.2   sha256
+istiod              1.32.2   sha256
+istioCni            1.32.2   sha256
+ztunnel             1.32.2   sha256
+kiali               2.36.1   -
+tempo               3.2.2    -
+
+$ jq -r '(.images|to_entries[]|"image \(.key) \(if (.value|contains("@sha256")) then "digest" else "tag only" end)"),(.harnesses|to_entries[]|"harness \(.key) \(if (.value.image|contains("@sha256")) then "digest" else "tag only" end)")' ~/agent-platform-course/course/platform/platform-lock.json | column -t
+image    workerGvisor       tag     only
+image    sandboxGuest       digest
+image    tools              tag     only
+image    postgres           tag     only
+image    gitea              tag     only
+image    oauth2Proxy        tag     only
+image    prometheus         tag     only
+image    keycloakConfigCli  tag     only
+image    giteaMcp           digest
+image    argocdMcp          digest
+harness  workflowAgent      digest
+harness  piGo               digest
+
+$ cd ~/agent-platform-course/course/platform && echo "files outside the lock file that read ociDigest: $(git grep -l ociDigest -- . | grep -v -e platform-lock.json -e README | wc -l | tr -d ' ')"
+files outside the lock file that read ociDigest: 0
+
+$ cd ~/agent-platform-course/course/platform && task check-versions -- --behind 2>&1
+task: [check-versions] go run . check --behind
+COMPONENT           KIND     CURRENT          LATEST         LATEST PATCH  
+keycloak            release  26.8.3           26.8.4         26.8.4        newer exists
+kagentCli           release  v1.0.2           v1.1.1         v1.0.3        newer exists
+kubectlAte          release  v1.0.1           v1.1.0         =             newer exists
+harness pi-go       release  v0.4.8           v0.5.0         v0.4.9        newer exists
+metricsServer       image    v0.7.2           v0.9.2         =             newer exists
+certManager         chart    v1.21.4          v1.22.0        =             newer exists
+clickhouseOperator  chart    0.0.8            0.0.9          0.0.9         newer exists
+cnpg                chart    0.29.2           0.30.0         =             newer exists
+kagent              chart    1.0.2            1.1.1          1.0.3         newer exists
+kagentCrds          chart    1.0.2            1.1.1          1.0.3         newer exists
+langfuse            chart    2.3.2            2.4.1          2.3.3         newer exists
+otelCollector       chart    0.184.3          0.185.0        =             newer exists
+phoenix             chart    15.0.1           15.0.2         15.0.2        newer exists
+substrate           chart    1.0.1            1.1.0          =             newer exists
+substrateAtelet     chart    1.0.1            1.1.0          =             newer exists
+substrateCrds       chart    1.0.1            1.1.0          =             newer exists
+substratePodcert    chart    1.0.1            1.1.0          =             newer exists
+tailscaleOperator   chart    1.106.4          1.106.6        1.106.6       newer exists
+argocdMcp           image    (digest only)    ?              ?             pinned by digest: nothing to compare
+gitea               image    28.4.0-rootless  28.5-rootless  =             newer exists
+giteaMcp            image    (digest only)    ?              ?             pinned by digest: nothing to compare
+postgres            image    18.1             18.6           =             newer exists
+sandboxGuest        image    1.0.2            1.1.1          1.0.3         newer exists
+tools               image    1.37.4           1.38.0         =             newer exists
+workerGvisor        image    v1.0.1           v1.1.0         =             newer exists
+
+23 components have a newer version, 2 could not be compared. "=" means the pin is the newest.
+This command changes nothing: a pin moves with a dated proposal and the owner's approval.
+
+--- step 4: the pool Secrets, key names and expiry dates only
+
+$ certs
+ate-system | actor-id-ca-certs | keys: ca.crt | Dec 23 21:16:06 2027 GMT
+ate-system | actor-id-ca-pool | keys: pool,tls.crt,tls.key | Dec 23 21:16:06 2027 GMT
+ate-system | actor-id-jwt-pool | keys: pool | no certificate
+ate-system | egress-mitm-ca-pool | keys: pool,tls.crt,tls.key | Dec 23 21:16:06 2027 GMT
+podcertificate-controller-system | pod-identity-ca-pool | keys: pool,tls.crt,tls.key | Dec 23 21:16:05 2027 GMT
+podcertificate-controller-system | postgres-ca-pool | keys: pool,tls.crt,tls.key | Dec 23 21:16:05 2027 GMT
+podcertificate-controller-system | service-dns-ca-pool | keys: pool,tls.crt,tls.key | Dec 23 21:16:04 2027 GMT
+
+$ kc get certificates.cert-manager.io -A -o json | jq -r '.items[]|"\(.metadata.namespace) \(.metadata.name) \(.status.notAfter) renews \(.status.renewalTime)"'
+
+--- step 5: backups
+
+$ kc get clusters.postgresql.cnpg.io -A
+NAMESPACE             NAME              AGE   INSTANCES   READY   STATUS                     PRIMARY
+agentgateway-system   agentgateway-pg   23h   1           1       Cluster in healthy state   agentgateway-pg-1
+ate-system            substrate-pg      23h   1           1       Cluster in healthy state   substrate-pg-1
+kagent                kagent-pg         23h   1           1       Cluster in healthy state   kagent-pg-1
+keycloak              keycloak-pg       23h   1           1       Cluster in healthy state   keycloak-pg-1
+
+$ kc get backups.postgresql.cnpg.io,scheduledbackups.postgresql.cnpg.io -A
+No resources found
+
+$ kc get clusters.postgresql.cnpg.io -A -o json | jq -r '.items[]|"\(.metadata.name): backup section \(.spec.backup // "none")"'
+agentgateway-pg: backup section none
+substrate-pg: backup section none
+kagent-pg: backup section none
+keycloak-pg: backup section none
+
+$ kc get pvc -A
+NAMESPACE             NAME                STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+agentgateway-system   agentgateway-pg-1   Bound    pvc-d3f3ae47-51dc-42b5-910a-b0469ebe1d0c   1Gi        RWO            standard       <unset>                 23h
+ate-system            rustfs-data         Bound    pvc-f1f505ac-c47c-4fa3-8f11-6b2d088ad3cd   1Gi        RWO            standard       <unset>                 23h
+ate-system            substrate-pg-1      Bound    pvc-0b6aaa0a-35ae-47eb-a51f-3a739566ec38   1Gi        RWO            standard       <unset>                 23h
+gitea                 gitea-data          Bound    pvc-f5eb08b3-09dd-4bd3-98af-1990262aeefa   2Gi        RWO            standard       <unset>                 23h
+kagent                kagent-pg-1         Bound    pvc-97232695-a55c-41b2-a880-6443d0d94186   1Gi        RWO            standard       <unset>                 23h
+keycloak              keycloak-pg-1       Bound    pvc-ac6de632-96da-4ebb-bd47-cbdf7075ca0c   1Gi        RWO            standard       <unset>                 23h
+observability         phoenix-data-pvc    Bound    pvc-de38eae2-8e28-4418-b752-9c8686f47df7   5Gi        RWO            standard       <unset>                 23h
+

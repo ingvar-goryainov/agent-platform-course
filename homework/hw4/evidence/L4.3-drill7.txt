@@ -1,0 +1,23 @@
+2026-12-24 21:56:32 CET
+Drill 7: an ArgoCD Application with a revision that does not exist
+
+$ tools/healthy.sh 60
+healthy after 0 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+$ tools/drill.sh 7-failed-sync.yaml application/zz-drill-sync 'ComparisonError'
+21:56:32 apply 7-failed-sync.yaml
+application.argoproj.io/zz-drill-sync created
+--- after 3 s
+ComparisonError=  : Failed to load target state: failed to generate manifest for source 1 of 1: rpc error: code = Unknown desc = unable to resolve 'v0.0.0-no-such-tag' to a commit SHA: revision not found
+=== first signal after 3 s
+
+$ kc -n argocd get application/zz-drill-sync
+NAME            SYNC STATUS   HEALTH STATUS
+zz-drill-sync   Unknown       Healthy
+
+$ kc delete -f $LABS/L4.3-fault-injection/drills/7-failed-sync.yaml
+application.argoproj.io "zz-drill-sync" deleted from argocd namespace
+
+$ tools/healthy.sh 120
+healthy after 0 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+

@@ -1,0 +1,146 @@
+2026-12-24 22:02:55 CET
+L4.6 offline: the lab's program, unchanged
+
+$ cd ~/agent-platform-course/course/Day4/labs/L4.6-langfuse-optimisation-loop && go version && go vet ./... && go test -count=1 ./...
+go version go1.27.5 darwin/arm64
+ok  	l46optimiser	0.411s
+
+$ cd ~/agent-platform-course/course/Day4/labs/L4.6-langfuse-optimisation-loop && go run . -stub -baseline-file baseline-weak.txt -out <scratch>/l46-stub
+L4.6 optimisation loop, 20261224-220258
+model gpt-oss:120b via http://localhost:18080; dataset llm-router-classify; prompt llm-router/classify-demo
+baseline: DEMONSTRATION baseline from baseline-weak.txt (a deliberately weak instruction, not the Platform's)
+STUB MODE: fake model, nothing written to Langfuse
+split (sha256 of input, first item of each label held out): 7 tuning, 3 held-out
+  tune     question     "What time is it?"
+  heldout  question     "Can you explain how a Kubernetes controller works"
+  tune     question     "Where is the nearest train station?"
+  tune     exclamation  "I can't believe we won!"
+  tune     exclamation  "This is absolutely amazing!"
+  heldout  exclamation  "Stop that right now!"
+  tune     statement    "The sky is blue."
+  tune     statement    "Kubernetes schedules pods onto nodes."
+  tune     statement    "I had coffee this morning."
+  heldout  statement    "Tell me a story"
+
+baseline: prompt version 1  tuning 5/7  held-out 1/3  (model calls 10/80)
+  wrong [heldout] "Can you explain how a Kubernetes controller works" expected question got "statement"
+  wrong [tune] "I can't believe we won!" expected exclamation got "statement"
+  wrong [tune] "This is absolutely amazing!" expected exclamation got "statement"
+  wrong [heldout] "Stop that right now!" expected exclamation got "statement"
+
+round 1: prompt version 2  tuning 7/7  held-out 3/3  (model calls 21/80)
+  ACCEPT: tuning 5 -> 7, held-out 1 -> 3, no held-out regression
+candidate instruction:
+    Classify the user's message as "question" (asks for something, with or without a question mark, including requests and imperatives that ask for information), "exclamation" (strong emotion) or "statement" (neutral declarative sentence).
+    Answer with exactly one lowercase word: question, exclamation, or statement.
+
+round 2: no tuning failure left, nothing to fix; stop
+
+RESULT: version 2 of llm-router/classify-demo labelled `candidate` (NOT production; a human promotes it); patch written to <scratch>/l46-stub/llm-router.patch
+(the patch is the diff against the Git instruction; nothing was committed and no pull request was opened)
+--- a/course/harness/workflow-agent/examples/llm-router.yaml
++++ b/course/harness/workflow-agent/examples/llm-router.yaml
+@@ -31,13 +31,8 @@
+         type: llm
+         model: reviewer
+         instruction: |
+-          Classify the user's message into one of three categories:
+-          - "question": ends with '?' or asks for information
+-          - "exclamation": expresses strong emotion, often ends with '!'
+-          - "statement": a neutral declarative sentence
+-
+-          Answer with EXACTLY one word, lowercase, no punctuation:
+-          question, exclamation, or statement.
++          Classify the user's message as "question" (asks for something, with or without a question mark, including requests and imperatives that ask for information), "exclamation" (strong emotion) or "statement" (neutral declarative sentence).
++          Answer with exactly one lowercase word: question, exclamation, or statement.
+ 
+       - id: route
+         type: cel
+model calls used: 21 of cap 80; final all-items score 10/10
+
+--- exercises 2 and 3 on the copy in homework/hw4/L4.6
+
+$ diff -u ~/agent-platform-course/course/Day4/labs/L4.6-langfuse-optimisation-loop/loop.go L4.6/loop.go | grep '^[+-]'
+--- ~/agent-platform-course/course/Day4/labs/L4.6-langfuse-optimisation-loop/loop.go	2026-12-22 11:54:19
++++ L4.6/loop.go	2026-12-24 22:02:55
++// PinnedToTune (exercise 2): items that are never held out. The next item of the
++// same label, in hash order, is held out instead, so the split stays 7 and 3.
++var PinnedToTune = map[string]bool{"Tell me a story": true}
++
+-			out[idx[0]].Split = "heldout"
++			for _, i := range idx {
++				if !PinnedToTune[out[i].Input] {
++					out[i].Split = "heldout"
++					break
++				}
++			}
++// Exercise 3 adds a fourth guard: no tuning item that was correct becomes wrong.
++	for i := range cur {
++		if cur[i].Item.Split == "tune" && cur[i].Correct && !cand[i].Correct {
++			return Decision{false, fmt.Sprintf("tuning item regressed: %q", cur[i].Item.Input)}
++		}
++	}
+
+$ cd L4.6 && go vet ./... && go test -count=1 -v ./... | grep -vE "^=== RUN"
+    exercises_test.go:23: held out: question     "Can you explain how a Kubernetes controller works"
+    exercises_test.go:23: held out: exclamation  "Stop that right now!"
+    exercises_test.go:23: held out: statement    "Kubernetes schedules pods onto nodes."
+    exercises_test.go:28: accept=true: tuning 0 -> 6, held-out 0 -> 3, no held-out regression
+    exercises_test.go:36: the proposer of round 2 would see: "Tell me a story"
+--- PASS: TestExercise2RecordedCandidateIsStillAccepted (0.00s)
+    exercises_test.go:51: tuning item regressed: ""
+--- PASS: TestExercise3TuningRegressionIsRefused (0.00s)
+    exercises_test.go:81: baseline 0/7: rule 1 accepts 127 outcomes, with the guard 127
+    exercises_test.go:81: baseline 1/7: rule 1 accepts 120 outcomes, with the guard  63
+    exercises_test.go:81: baseline 2/7: rule 1 accepts  99 outcomes, with the guard  31
+    exercises_test.go:81: baseline 3/7: rule 1 accepts  64 outcomes, with the guard  15
+    exercises_test.go:81: baseline 4/7: rule 1 accepts  29 outcomes, with the guard   7
+    exercises_test.go:81: baseline 5/7: rule 1 accepts   8 outcomes, with the guard   3
+    exercises_test.go:81: baseline 6/7: rule 1 accepts   1 outcomes, with the guard   1
+    exercises_test.go:81: baseline 7/7: rule 1 accepts   0 outcomes, with the guard   0
+--- PASS: TestExercise3Cost (0.00s)
+--- PASS: TestSplitIsDeterministicAndStratified (0.00s)
+--- PASS: TestNormalise (0.00s)
+--- PASS: TestDecide (0.00s)
+--- PASS: TestBudgetCapIsEnforced (0.00s)
+--- PASS: TestInstructionExtractAndReplace (0.00s)
+--- PASS: TestUnifiedDiff (0.00s)
+--- PASS: TestRealYAMLInstruction (0.00s)
+--- PASS: TestLoopWithStubAcceptsAndWritesPatch (0.00s)
+--- PASS: TestRunStubEndToEnd (0.00s)
+PASS
+ok  	l46optimiser	0.442s
+
+$ cd L4.6 && go run . -stub -baseline-file baseline-weak.txt -out <scratch>/l46-ex2 | sed -n '1,/RESULT/p'
+L4.6 optimisation loop, 20261224-220259
+model gpt-oss:120b via http://localhost:18080; dataset llm-router-classify; prompt llm-router/classify-demo
+baseline: DEMONSTRATION baseline from baseline-weak.txt (a deliberately weak instruction, not the Platform's)
+STUB MODE: fake model, nothing written to Langfuse
+split (sha256 of input, first item of each label held out): 7 tuning, 3 held-out
+  tune     question     "What time is it?"
+  heldout  question     "Can you explain how a Kubernetes controller works"
+  tune     question     "Where is the nearest train station?"
+  tune     exclamation  "I can't believe we won!"
+  tune     exclamation  "This is absolutely amazing!"
+  heldout  exclamation  "Stop that right now!"
+  tune     statement    "The sky is blue."
+  heldout  statement    "Kubernetes schedules pods onto nodes."
+  tune     statement    "I had coffee this morning."
+  tune     statement    "Tell me a story"
+
+baseline: prompt version 1  tuning 5/7  held-out 1/3  (model calls 10/80)
+  wrong [heldout] "Can you explain how a Kubernetes controller works" expected question got "statement"
+  wrong [tune] "I can't believe we won!" expected exclamation got "statement"
+  wrong [tune] "This is absolutely amazing!" expected exclamation got "statement"
+  wrong [heldout] "Stop that right now!" expected exclamation got "statement"
+
+round 1: prompt version 2  tuning 7/7  held-out 3/3  (model calls 21/80)
+  ACCEPT: tuning 5 -> 7, held-out 1 -> 3, no held-out regression
+candidate instruction:
+    Classify the user's message as "question" (asks for something, with or without a question mark, including requests and imperatives that ask for information), "exclamation" (strong emotion) or "statement" (neutral declarative sentence).
+    Answer with exactly one lowercase word: question, exclamation, or statement.
+
+round 2: no tuning failure left, nothing to fix; stop
+
+RESULT: version 2 of llm-router/classify-demo labelled `candidate` (NOT production; a human promotes it); patch written to <scratch>/l46-ex2/llm-router.patch
+

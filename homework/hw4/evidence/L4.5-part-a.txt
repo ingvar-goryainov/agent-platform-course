@@ -1,0 +1,94 @@
+2026-12-24 22:04:40 CET
+L4.5 part A, in a scratch copy of course/harness/workflow-agent with kagent v1.0.1
+
+$ go version; git -C _kagent describe --tags
+go version go1.27.5 darwin/arm64
+v1.0.1
+
+$ go build ./... && echo build ok
+build ok
+
+$ go vet ./... && echo vet ok
+vet ok
+
+$ go test ./... 2>&1 | tail -5
+ok  	example.invalid/course/workflow-agent/cmd/workflow-agent	1.288s
+ok  	example.invalid/course/workflow-agent/internal/declarative	2.469s
+
+--- the four refused documents, with no-op Go functions registered by the test
+
+$ go test -count=1 -v -run "TestAntiPatternDocumentsAreRejected|TestEveryExample" ./cmd/workflow-agent | grep -E "^ *---|^ok|FAIL"
+--- PASS: TestAntiPatternDocumentsAreRejected (0.00s)
+    --- PASS: TestAntiPatternDocumentsAreRejected/unconditional_cycle (0.00s)
+    --- PASS: TestAntiPatternDocumentsAreRejected/converging_routes (0.00s)
+    --- PASS: TestAntiPatternDocumentsAreRejected/schema_mismatch (0.00s)
+    --- PASS: TestAntiPatternDocumentsAreRejected/fan_out_without_gather (0.00s)
+--- PASS: TestEveryExampleDocumentValidates (0.01s)
+    --- PASS: TestEveryExampleDocumentValidates/llm-router.yaml (0.00s)
+    --- PASS: TestEveryExampleDocumentValidates/writer-critics.yaml (0.00s)
+ok  	example.invalid/course/workflow-agent/cmd/workflow-agent	1.011s
+
+$ grep -nE "unconditional_cycle\"|converging_routes\"|schema_mismatch\"|fan_out_without_gather\"" cmd/workflow-agent/anti_test.go
+27:		{"unconditional_cycle", "unconditional cycle", false},
+28:		{"converging_routes", "non-JoinNode fan-in", false},
+29:		{"schema_mismatch", "schema mismatch", false},
+30:		{"fan_out_without_gather", "multiple terminal nodes produced output", true},
+
+--- the same four with the harness's own validator, which registers no Go function
+
+$ for d in examples/anti/*.yaml; do echo "$(basename $d): $($S/l45/workflow-agent validate $d | jq -r "\"\(.valid) \(.stage // \"\") \(.error // .message // \"\")\"" | head -2 | tr "\n" " ")"; done
+examples/anti/converging_routes.yaml: not valid (parse)
+converging_routes.yaml: false parse invalid AgentSystem document:   agents[0].nodes[0].function: function "classify" is not registered 
+examples/anti/fan_out_without_gather.yaml: not valid (parse)
+fan_out_without_gather.yaml: false parse invalid AgentSystem document:   agents[0].nodes[0].function: function "upper" is not registered 
+examples/anti/schema_mismatch.yaml: not valid (parse)
+schema_mismatch.yaml: false parse invalid AgentSystem document:   agents[0].nodes[0].function: function "clean" is not registered 
+examples/anti/unconditional_cycle.yaml: not valid (parse)
+unconditional_cycle.yaml: false parse invalid AgentSystem document:   agents[0].nodes[0].function: function "clean" is not registered 
+
+--- the valid document, one offline turn per route
+
+$ $S/l45/workflow-agent validate -input 'Hello' -reply question examples/llm-router.yaml | jq -c '{valid,ran}'
+{"valid":true,"ran":["classify","route","answer_question"]}
+
+$ $S/l45/workflow-agent validate -input 'Hello' -reply exclamation examples/llm-router.yaml | jq -c '{valid,ran}'
+{"valid":true,"ran":["classify","route","react_exclamation"]}
+
+$ $S/l45/workflow-agent validate -input 'Hello' -reply statement examples/llm-router.yaml | jq -c '{valid,ran}'
+{"valid":true,"ran":["classify","route","comment_statement"]}
+
+$ $S/l45/workflow-agent validate -input 'Hello' -reply maybe examples/llm-router.yaml | jq -c '{valid,ran}'
+{"valid":true,"ran":["classify","route","comment_statement"]}
+
+--- my own broken documents (homework/hw4/L4.5)
+
+$ $S/l45/workflow-agent validate $HW/L4.5/broken-a-tool-end.yaml
+{
+  "valid": false,
+  "stage": "parse",
+  "error": "invalid AgentSystem document:\n  agents[0].nodes[5]: terminal tool node emits structured output that A2A clients do not display; end the branch with a function node"
+}
+~/agent-platform-course/homework/hw4/L4.5/broken-a-tool-end.yaml: not valid (parse)
+exit code: 1
+
+$ $S/l45/workflow-agent validate $HW/L4.5/broken-b-shared-key.yaml
+{
+  "valid": false,
+  "stage": "parse",
+  "error": "invalid AgentSystem document:\n  agents[0].edges: nodes \"classify\" and \"classify_again\" run concurrently after \"START\" and both write the state key \"label\"; give each its own output_key"
+}
+~/agent-platform-course/homework/hw4/L4.5/broken-b-shared-key.yaml: not valid (parse)
+exit code: 1
+
+$ $S/l45/workflow-agent validate $HW/L4.5/broken-c-converging.yaml
+{
+  "valid": false,
+  "stage": "build",
+  "error": "failed to build agent \"llm_router\": non-JoinNode fan-in is not yet supported: node \"polish\" has 2 unconditional incoming edges; use a JoinNode to converge branches",
+  "agents": [
+    "llm_router"
+  ]
+}
+~/agent-platform-course/homework/hw4/L4.5/broken-c-converging.yaml: not valid (build)
+exit code: 1
+

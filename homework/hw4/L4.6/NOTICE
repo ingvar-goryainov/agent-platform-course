@@ -1,0 +1,11 @@
+dataset.jsonl and evaluator.json in this folder are copied byte for byte from
+  https://github.com/dimetron/kagent
+  branch feat/adk-declarative-workflows, commit 5e0ffea3
+  path go/adk/examples/workflow/llm-router/
+JSON and JSONL carry no comments, so the attribution is this file.
+dimetron/kagent is a fork of kagent-dev/kagent. Both are licensed under the
+Apache License, Version 2.0; the licence text is in
+../../../harness/workflow-agent/LICENSE (copied from the same commit).
+The files are UNTESTED in this course. Note that evaluator.json names the judge
+model "provider": "google", "model": "gemini-3.8-flash": that is the upstream
+author's choice, not a course pin (see README.md, step 2).

@@ -1,0 +1,74 @@
+2026-12-24 21:56:49 CET
+Drill 8: a worker pod is deleted during a turn
+
+$ tools/healthy.sh 60
+healthy after 1 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+$ tools/drill8.sh
+before: all 14 Actors are suspended
+my Session: 01a2a9d7-a966-7186-908a-6f5328fbfbaf
++1 s  my Actor: ACTOR_STATE_RESUMING on kagent-default-7965d96fb5-thzdn
++3 s  the turn is still running
+pod "kagent-default-7965d96fb5-thzdn" deleted from kagent namespace
++3 s  worker pod deleted
++4 s  Actor: ACTOR_STATE_RUNNING   (1 s after the kill)
++7 s  Actor: ACTOR_STATE_CRASHED   (4 s after the kill)
++17 s  new worker Ready: kagent-default-7965d96fb5-8sbfz   (14 s after the kill)
+--- the client
+Error: invoke Session stream: server closed the stream without sending trailers
+exit code: 1  at +5 s
+
+$ actors | grep 01a2a9d7-a966-7186-908a-6f5328fbfbaf
+kagent     session-01a2a9d7-a966-7186-908a-6f5328fbfbaf   kagent/k8s-agent-227d70f53e25    ACTOR_STATE_CRASHED     <none>                    4         23s
+
+$ kag agent session get 01a2a9d7-a966-7186-908a-6f5328fbfbaf
++--------------------------------------+------------------+-------+----------------------+
+| ID                                   | AGENT            | STATE | CREATED              |
++--------------------------------------+------------------+-------+----------------------+
+| 01a2a9d7-a966-7186-908a-6f5328fbfbaf | kagent/k8s-agent | READY | 2026-12-24T20:56:52Z |
++--------------------------------------+------------------+-------+----------------------+
+
+--- the next turn on the broken Session
+
+$ say 01a2a9d7-a966-7186-908a-6f5328fbfbaf 'Say hello'
+Error: invoke Session stream: resource conflict
+exit code: 1
+
+--- a revert of the Actor does not bring the Session back
+
+$ kubectl ate revert actor session-01a2a9d7-a966-7186-908a-6f5328fbfbaf -a kagent --context kind-platform 2>&1 | grep -v token-file; sleep 3; actors | grep 01a2a9d7-a966-7186-908a-6f5328fbfbaf
+ATESPACE   NAME                                           TEMPLATE                        STATE                   WORKER POD   WORKER IPS   VERSION   AGE
+kagent     session-01a2a9d7-a966-7186-908a-6f5328fbfbaf   kagent/k8s-agent-227d70f53e25   ACTOR_STATE_SUSPENDED   <none>                    6         25s
+kagent     session-01a2a9d7-a966-7186-908a-6f5328fbfbaf   kagent/k8s-agent-227d70f53e25    ACTOR_STATE_SUSPENDED   <none>                    6         28s
+
+$ say 01a2a9d7-a966-7186-908a-6f5328fbfbaf 'Say hello'
+Error: invoke Session stream: resource conflict
+exit code: 1
+
+$ kag agent session delete 01a2a9d7-a966-7186-908a-6f5328fbfbaf
+Error: delete Session: work is active or pending; stop active turns or use --force, and retry any pending lifecycle operation: rpc error: code = Aborted desc = begin Session operation: session has an active task or checkpoint: resource conflict
+exit code: 1
+
+$ kag agent session delete 01a2a9d7-a966-7186-908a-6f5328fbfbaf --force
++--------------------------------------+------------------+---------+----------------------+
+| ID                                   | AGENT            | STATE   | CREATED              |
++--------------------------------------+------------------+---------+----------------------+
+| 01a2a9d7-a966-7186-908a-6f5328fbfbaf | kagent/k8s-agent | DELETED | 2026-12-24T20:56:52Z |
++--------------------------------------+------------------+---------+----------------------+
+
+--- a new Session
+
+$ t=$(date +%s); say 01a2a9d8-2444-7164-9491-00c013bdd2e7 'Say hello'; echo "answered after $(( $(date +%s)-t )) s"
+Hello! I'm the read-only Kubernetes assistant for this cluster. I can look up resources, events, and descriptions, but I can't make changes. What would you like to know?
+answered after 3 s
+
+$ kag agent session delete 01a2a9d8-2444-7164-9491-00c013bdd2e7 | grep DELETED
+| 01a2a9d8-2444-7164-9491-00c013bdd2e7 | kagent/k8s-agent | DELETED | 2026-12-24T20:57:24Z |
+
+$ tools/healthy.sh 60
+healthy after 0 s: Applications 27/27, Agents 8/8, active Actors 0, workers 1
+
+$ kc get agents,harnesses,modelconfigs,secrets -n kagent -o name | grep zz-drill; kc -n argocd get application zz-drill-sync; echo "drill objects left: $(kc get agents,harnesses,modelconfigs,secrets -n kagent -o name | grep -c zz-drill)"
+Error from server (NotFound): applications.argoproj.io "zz-drill-sync" not found
+drill objects left: 0
+
