@@ -25,7 +25,7 @@ Day 3 labs, L3.1 to L3.7, run on 24 December 2026 on the Platform from Day 1. Ev
 | L3.7 part 1 | Nine tests, three scenarios, four questions | Met | [output](evidence/L3.7-part1.txt) |
 | L3.7 part 2 | none | Design only, not run | |
 
-Cleanup: [cleanup.txt](evidence/cleanup.txt). Changed copies of lab files are in the folders `L3.1` to `L3.6` here. The helper scripts that the evidence calls are in [tools](tools); I made their paths relative afterwards and did not run them again in that form.
+Cleanup: [cleanup.txt](evidence/cleanup.txt). Changed copies of lab files are in the folders `L3.1` to `L3.6` here. The evidence shows calls to `tools/*.sh`: small helper scripts of mine around `kubectl`, `kagent` and `curl`. They are no longer in this folder; commit `dfb41aa` has them, with paths I made relative after the runs.
 
 ## Environment
 
